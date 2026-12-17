@@ -43,18 +43,18 @@ export default function AlertsPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-base font-semibold text-[#E6DCC6]">Alerts & Data Quality</h1>
-          <p className="text-xs text-[#94A3B8]">
+          <h1 className="text-xl font-bold text-[#15392D]">Alerts & Data Quality</h1>
+          <p className="text-xs text-[#5C7065]">
             Rule-based operational alerts and rejected invalid/out-of-order ingestion ledger
           </p>
         </div>
 
-        <div className="flex items-center gap-1 rounded-lg border border-[#283548] bg-[#172033] p-1 text-xs">
+        <div className="flex items-center gap-1 rounded-xl border border-[#DCD0BA] bg-[#F7F2E8] p-1 text-xs">
           <button
             type="button"
             onClick={() => setTab("alerts")}
-            className={`rounded px-3 py-1.5 font-medium ${
-              tab === "alerts" ? "bg-[#E6DCC6] text-[#0F172A]" : "text-[#94A3B8] hover:text-[#F1F5F9]"
+            className={`rounded-lg px-3 py-1.5 font-medium ${
+              tab === "alerts" ? "bg-[#1D4A35] text-[#EEE5D4]" : "text-[#5C7065] hover:text-[#15392D]"
             }`}
           >
             Operational Alerts ({alerts.filter((a) => a.status !== "RESOLVED").length})
@@ -62,8 +62,8 @@ export default function AlertsPage() {
           <button
             type="button"
             onClick={() => setTab("quality")}
-            className={`rounded px-3 py-1.5 font-medium ${
-              tab === "quality" ? "bg-[#E6DCC6] text-[#0F172A]" : "text-[#94A3B8] hover:text-[#F1F5F9]"
+            className={`rounded-lg px-3 py-1.5 font-medium ${
+              tab === "quality" ? "bg-[#1D4A35] text-[#EEE5D4]" : "text-[#5C7065] hover:text-[#15392D]"
             }`}
           >
             Data Quality / Rejected ({rejections.length})
@@ -79,10 +79,10 @@ export default function AlertsPage() {
                 key={f}
                 type="button"
                 onClick={() => setStatusFilter(f)}
-                className={`rounded border px-3 py-1 ${
+                className={`rounded-lg border px-3 py-1 font-medium ${
                   statusFilter === f
-                    ? "border-[#E6DCC6] bg-[#1E293B] text-[#E6DCC6]"
-                    : "border-[#283548] bg-[#172033] text-[#94A3B8]"
+                    ? "border-[#1D4A35] bg-[#1D4A35] text-[#EEE5D4]"
+                    : "border-[#DCD0BA] bg-[#F7F2E8] text-[#5C7065]"
                 }`}
               >
                 {f}
@@ -91,7 +91,7 @@ export default function AlertsPage() {
           </div>
 
           {filteredAlerts.length === 0 ? (
-            <div className="rounded-lg border border-[#283548] bg-[#172033] p-6 text-xs text-[#94A3B8]">
+            <div className="rounded-xl border border-[#DCD0BA] bg-[#F7F2E8] p-6 text-xs text-[#5C7065]">
               No alerts in this filter.
             </div>
           ) : (
@@ -99,32 +99,32 @@ export default function AlertsPage() {
               {filteredAlerts.map((a) => (
                 <div
                   key={a.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#283548] bg-[#172033] p-4 text-xs"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#DCD0BA] bg-[#F7F2E8] p-4 text-xs"
                 >
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span
-                        className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-semibold uppercase ${
+                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${
                           a.severity === "CRITICAL"
-                            ? "bg-[#DF8686]/20 text-[#DF8686]"
+                            ? "bg-[#FBEAE6] text-[#F2462E]"
                             : a.severity === "WARNING"
-                            ? "bg-[#D8B467]/20 text-[#D8B467]"
-                            : "bg-[#7EB2D4]/20 text-[#7EB2D4]"
+                            ? "bg-[#F5E9CE] text-[#9A6312]"
+                            : "bg-[#DFE8D3] text-[#1D4A35]"
                         }`}
                       >
                         <AlertTriangle className="h-3 w-3" />
                         {a.severity}
                       </span>
-                      <span className="font-semibold text-[#F1F5F9]">{a.title}</span>
-                      <Link href={`/shipments/${a.shipment_id}`} className="font-mono-num text-[#E6DCC6] underline">
+                      <span className="font-semibold text-[#15392D]">{a.title}</span>
+                      <Link href={`/shipments/${a.shipment_id}`} className="font-mono-num font-semibold text-[#1D4A35] underline">
                         {a.tracking_code}
                       </Link>
-                      <span className="rounded border border-[#283548] px-1.5 py-0.5 text-[10px] text-[#94A3B8]">
+                      <span className="rounded-full border border-[#DCD0BA] bg-[#FAF7F0] px-2 py-0.5 text-[10px] text-[#5C7065]">
                         {a.status}
                       </span>
                     </div>
-                    <p className="text-[#94A3B8]">{a.explanation}</p>
-                    <div className="font-mono-num text-[11px] text-[#94A3B8]">
+                    <p className="text-[#5C7065]">{a.explanation}</p>
+                    <div className="font-mono-num text-[11px] text-[#5C7065]">
                       Opened: {formatUtcDateTime(a.opened_at)}
                       {a.resolved_at ? ` · Resolved (${a.resolution}): ${formatUtcDateTime(a.resolved_at)}` : ""}
                     </div>
@@ -136,7 +136,7 @@ export default function AlertsPage() {
                         <button
                           type="button"
                           onClick={() => handleAck(a.id)}
-                          className="inline-flex items-center gap-1 rounded border border-[#283548] bg-[#0F172A] px-2.5 py-1.5 text-[#F1F5F9] hover:border-[#D8B467]"
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#DCD0BA] bg-[#FAF7F0] px-2.5 py-1.5 font-medium text-[#15392D] hover:border-[#1D4A35]"
                         >
                           <Check className="h-3.5 w-3.5" /> Ack
                         </button>
@@ -144,7 +144,7 @@ export default function AlertsPage() {
                       <button
                         type="button"
                         onClick={() => handleResolve(a.id)}
-                        className="inline-flex items-center gap-1 rounded border border-[#7BC4A3]/50 bg-[#7BC4A3]/15 px-2.5 py-1.5 text-[#7BC4A3] hover:bg-[#7BC4A3]/25"
+                        className="inline-flex items-center gap-1 rounded-lg bg-[#1D4A35] px-2.5 py-1.5 font-medium text-[#EEE5D4] hover:bg-[#15392D]"
                       >
                         <CheckCircle2 className="h-3.5 w-3.5" /> Resolve
                       </button>
@@ -156,13 +156,13 @@ export default function AlertsPage() {
           )}
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-[#283548] bg-[#172033]">
+        <div className="overflow-x-auto rounded-xl border border-[#DCD0BA] bg-[#F7F2E8]">
           {rejections.length === 0 ? (
-            <div className="p-6 text-xs text-[#94A3B8]">No rejected events recorded yet.</div>
+            <div className="p-6 text-xs text-[#5C7065]">No rejected events recorded yet.</div>
           ) : (
             <table className="w-full border-collapse text-left text-xs">
               <thead>
-                <tr className="border-b border-[#283548] text-[11px] text-[#94A3B8] uppercase">
+                <tr className="border-b border-[#DCD0BA] bg-[#EFE8D9] text-[11px] font-semibold text-[#5C7065] uppercase">
                   <th className="px-4 py-2.5">Received (UTC)</th>
                   <th className="px-4 py-2.5">Shipment</th>
                   <th className="px-4 py-2.5">Attempted Event</th>
@@ -171,11 +171,11 @@ export default function AlertsPage() {
                   <th className="px-4 py-2.5">Source</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#283548]/60">
+              <tbody className="divide-y divide-[#DCD0BA]/70">
                 {rejections.map((r) => (
-                  <tr key={r.id} className="hover:bg-[#1E293B]">
-                    <td className="px-4 py-2.5 font-mono-num text-[#94A3B8]">{formatUtcDateTime(r.received_at)}</td>
-                    <td className="px-4 py-2.5 font-mono-num text-[#E6DCC6]">
+                  <tr key={r.id} className="hover:bg-[#EFE7D8]">
+                    <td className="px-4 py-2.5 font-mono-num text-[#5C7065]">{formatUtcDateTime(r.received_at)}</td>
+                    <td className="px-4 py-2.5 font-mono-num font-semibold text-[#15392D]">
                       {r.shipment_id ? (
                         <Link href={`/shipments/${r.shipment_id}`} className="hover:underline">
                           {r.tracking_code ?? r.shipment_id}
@@ -184,13 +184,13 @@ export default function AlertsPage() {
                         "—"
                       )}
                     </td>
-                    <td className="px-4 py-2.5 font-mono-num text-[#F1F5F9]">{r.attempted_event_type ?? "—"}</td>
+                    <td className="px-4 py-2.5 font-mono-num text-[#15392D]">{r.attempted_event_type ?? "—"}</td>
                     <td className="px-4 py-2.5">
-                      <span className="inline-flex items-center gap-1 rounded bg-[#DF8686]/20 px-2 py-0.5 font-mono-num text-[11px] font-semibold text-[#DF8686]">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#FBEAE6] px-2 py-0.5 font-mono-num text-[11px] font-semibold text-[#F2462E]">
                         <ShieldAlert className="h-3 w-3" /> {r.reason_code}
                       </span>
                     </td>
-                    <td className="px-4 py-2.5 text-[#F1F5F9]">{r.reason_detail}</td>
+                    <td className="px-4 py-2.5 text-[#15392D]">{r.reason_detail}</td>
                     <td className="px-4 py-2.5">
                       <SourceBadge source={r.source} />
                     </td>

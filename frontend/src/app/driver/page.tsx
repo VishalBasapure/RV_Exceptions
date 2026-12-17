@@ -85,7 +85,7 @@ function DriverConsoleInner() {
         lastPostMsRef.current = now;
         try {
           await sendGpsFix(pos.coords.latitude, pos.coords.longitude, pos.coords.speed, pos.coords.heading);
-          setStatusMsg("REAL GPS telemetry streaming as source=DEVICE");
+          setStatusMsg("Device GPS telemetry streaming as source=DEVICE");
         } catch (err) {
           setErrorMsg(err instanceof Error ? err.message : "Failed to send GPS");
         }
@@ -120,26 +120,26 @@ function DriverConsoleInner() {
   };
 
   return (
-    <div className="mx-auto flex min-h-screen max-w-md flex-col justify-between bg-[#0F172A] p-4 text-xs text-[#F1F5F9]">
+    <div className="mx-auto flex min-h-screen max-w-md flex-col justify-between bg-[#EEE5D4] p-4 text-xs text-[#15392D]">
       <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <Link href="/overview" className="inline-flex items-center gap-1 text-[#94A3B8] hover:text-[#E6DCC6]">
+          <Link href="/overview" className="inline-flex items-center gap-1 font-medium text-[#5C7065] hover:text-[#15392D]">
             <ArrowLeft className="h-4 w-4" /> Control Tower
           </Link>
           <SourceBadge source="DEVICE" />
         </div>
 
-        <div className="rounded-xl border border-[#283548] bg-[#172033] p-4">
-          <div className="flex items-center gap-2 text-sm font-bold text-[#E6DCC6]">
-            <Truck className="h-4 w-4 text-[#7BC4A3]" />
-            Driver Companion
+        <div className="rounded-xl border border-[#DCD0BA] bg-[#F7F2E8] p-4 shadow-xs">
+          <div className="flex items-center gap-2 text-sm font-bold text-[#15392D]">
+            <Truck className="h-4 w-4 text-[#1D4A35]" />
+            SuppyKodi Driver Companion
           </div>
           <label className="mt-3 block space-y-1">
-            <span className="text-[11px] text-[#94A3B8]">Shipment Tracking Code</span>
+            <span className="text-[11px] font-medium text-[#5C7065]">Shipment Tracking Code</span>
             <select
               value={shipment?.tracking_code ?? code}
               onChange={(e) => setCode(e.target.value)}
-              className="font-mono-num w-full rounded border border-[#283548] bg-[#0F172A] px-3 py-2 text-[#E6DCC6]"
+              className="font-mono-num w-full rounded-lg border border-[#DCD0BA] bg-[#FAF7F0] px-3 py-2 text-[#15392D]"
             >
               {shipments.map((s) => (
                 <option key={s.id} value={s.tracking_code}>
@@ -150,19 +150,19 @@ function DriverConsoleInner() {
           </label>
 
           {shipment ? (
-            <div className="mt-3 space-y-1 rounded border border-[#283548]/70 bg-[#0F172A] p-3 text-[11px]">
+            <div className="mt-3 space-y-1 rounded-lg border border-[#DCD0BA] bg-[#FAF7F0] p-3 text-[11px]">
               <div className="flex justify-between">
-                <span className="text-[#94A3B8]">Status:</span>
-                <strong className="text-[#E6DCC6]">{shipment.current_status}</strong>
+                <span className="text-[#5C7065]">Status:</span>
+                <strong className="text-[#15392D]">{shipment.current_status}</strong>
               </div>
               <div className="flex justify-between">
-                <span className="text-[#94A3B8]">Cargo:</span>
+                <span className="text-[#5C7065]">Cargo:</span>
                 <span>
                   {shipment.product_sku} · {shipment.quantity_cases} cases
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-[#94A3B8]">Vehicle:</span>
+                <span className="text-[#5C7065]">Vehicle:</span>
                 <span>{shipment.truck_code}</span>
               </div>
             </div>
@@ -170,10 +170,10 @@ function DriverConsoleInner() {
         </div>
 
         {errorMsg ? (
-          <div className="rounded-lg border border-[#DF8686]/50 bg-[#DF8686]/15 p-3 text-[#DF8686]">{errorMsg}</div>
+          <div className="rounded-lg border border-[#F3C0B8] bg-[#FBEAE6] p-3 font-medium text-[#C9331E]">{errorMsg}</div>
         ) : null}
         {statusMsg ? (
-          <div className="rounded-lg border border-[#7BC4A3]/50 bg-[#7BC4A3]/10 p-3 text-[#7BC4A3]">{statusMsg}</div>
+          <div className="rounded-lg border border-[#C5D4B4] bg-[#DFE8D3] p-3 font-medium text-[#1D4A35]">{statusMsg}</div>
         ) : null}
 
         <button
@@ -181,8 +181,8 @@ function DriverConsoleInner() {
           onClick={toggleGps}
           className={`flex w-full items-center justify-center gap-2 rounded-xl py-3.5 text-sm font-semibold transition-colors ${
             sharing
-              ? "border border-[#C75D5D] bg-[#1E293B] text-[#DF8686]"
-              : "bg-[#E6DCC6] text-[#0F172A] hover:bg-[#dad0b8]"
+              ? "border border-[#F3C0B8] bg-[#FBEAE6] text-[#F2462E]"
+              : "bg-[#1D4A35] text-[#EEE5D4] hover:bg-[#15392D]"
           }`}
         >
           <Radio className="h-4 w-4" />
@@ -190,11 +190,11 @@ function DriverConsoleInner() {
         </button>
 
         {lastFix ? (
-          <div className="rounded-lg border border-[#283548] bg-[#172033] p-3 font-mono-num text-[11px]">
+          <div className="rounded-lg border border-[#DCD0BA] bg-[#F7F2E8] p-3 font-mono-num text-[11px]">
             <div>
               Last Fix: {lastFix.lat.toFixed(5)}, {lastFix.lng.toFixed(5)}
             </div>
-            <div className="text-[#94A3B8]">
+            <div className="text-[#5C7065]">
               Speed: {lastFix.speed} km/h · {lastFix.at.slice(11, 19)}Z
             </div>
           </div>
@@ -204,33 +204,33 @@ function DriverConsoleInner() {
           <button
             type="button"
             onClick={() => handleStageTap("DISPATCHED")}
-            className="flex flex-col items-center gap-1 rounded-lg border border-[#283548] bg-[#172033] py-3 hover:border-[#E6DCC6]"
+            className="flex flex-col items-center gap-1 rounded-xl border border-[#DCD0BA] bg-[#F7F2E8] py-3 font-medium hover:border-[#1D4A35]"
           >
-            <Navigation className="h-4 w-4 text-[#D8B467]" />
+            <Navigation className="h-4 w-4 text-[#B87A1E]" />
             <span>Loaded</span>
           </button>
           <button
             type="button"
             onClick={() => handleStageTap("ARRIVED_AT_HUB")}
-            className="flex flex-col items-center gap-1 rounded-lg border border-[#283548] bg-[#172033] py-3 hover:border-[#E6DCC6]"
+            className="flex flex-col items-center gap-1 rounded-xl border border-[#DCD0BA] bg-[#F7F2E8] py-3 font-medium hover:border-[#1D4A35]"
           >
-            <MapPin className="h-4 w-4 text-[#7EB2D4]" />
+            <MapPin className="h-4 w-4 text-[#1D4A35]" />
             <span>Checkpoint</span>
           </button>
           <button
             type="button"
             onClick={() => handleStageTap("DELIVERED")}
-            className="flex flex-col items-center gap-1 rounded-lg border border-[#283548] bg-[#172033] py-3 hover:border-[#7BC4A3]"
+            className="flex flex-col items-center gap-1 rounded-xl border border-[#DCD0BA] bg-[#F7F2E8] py-3 font-medium hover:border-[#1D4A35]"
           >
-            <CheckCircle2 className="h-4 w-4 text-[#7BC4A3]" />
+            <CheckCircle2 className="h-4 w-4 text-[#1D4A35]" />
             <span>Delivered</span>
           </button>
         </div>
       </div>
 
-      <p className="mt-6 text-center text-[11px] text-[#94A3B8]">
-        Device telemetry posts as <span className="text-[#7BC4A3]">source=DEVICE</span> (REAL GPS). Phone GPS requires HTTPS
-        or localhost.
+      <p className="mt-6 text-center text-[11px] text-[#5C7065]">
+        Device telemetry posts as <span className="font-semibold text-[#1D4A35]">source=DEVICE</span>. Phone GPS requires
+        HTTPS or localhost.
       </p>
     </div>
   );
@@ -240,7 +240,7 @@ export default function DriverPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-[#0F172A] text-xs text-[#94A3B8]">
+        <div className="flex min-h-screen items-center justify-center bg-[#EEE5D4] text-xs text-[#5C7065]">
           Loading Driver Console...
         </div>
       }

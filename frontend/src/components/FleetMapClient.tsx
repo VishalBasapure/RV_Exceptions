@@ -21,7 +21,7 @@ const BANGALORE_CENTER: [number, number] = [12.9716, 77.5946];
 
 function makeTruckIcon(color: string, heading: number, isSelected: boolean, isDevice: boolean) {
   const size = isSelected ? 28 : 22;
-  const ring = isSelected ? "2px solid #0F172A" : isDevice ? "2px solid #E6DCC6" : "1.5px solid #0F172A";
+  const ring = isSelected ? "2.5px solid #EEE5D4" : isDevice ? "2px solid #15392D" : "1.5px solid #FAF7F0";
   const html = `
     <div style="
       width:${size}px;
@@ -32,11 +32,11 @@ function makeTruckIcon(color: string, heading: number, isSelected: boolean, isDe
       display:flex;
       align-items:center;
       justify-content:center;
-      box-shadow:0 2px 5px rgba(15,23,42,0.45);
+      box-shadow:0 2px 6px rgba(21,57,45,0.35);
       transform:rotate(${Math.round(heading)}deg);
     ">
       <svg width="${Math.round(size * 0.54)}" height="${Math.round(size * 0.54)}" viewBox="0 0 24 24" fill="none">
-        <path d="M12 3L19 19L12 15.5L5 19L12 3Z" fill="#0F172A"/>
+        <path d="M12 3L19 19L12 15.5L5 19L12 3Z" fill="#FFF8ED"/>
       </svg>
     </div>
   `;
@@ -52,7 +52,7 @@ export function FleetMapClient({
   shipments,
   selectedId,
   onSelectShipment,
-  heightClass = "h-[380px]",
+  heightClass = "h-[360px]",
   replayOverride,
 }: FleetMapClientProps) {
   const [tileErrorCount, setTileErrorCount] = useState(0);
@@ -92,10 +92,10 @@ export function FleetMapClient({
 
   if (tileErrorCount > 8) {
     return (
-      <div className={`flex ${heightClass} flex-col justify-between rounded-lg border border-[#283548] bg-[#172033] p-4`}>
-        <div className="flex items-center gap-2 text-xs text-[#D8B467]">
+      <div className={`flex ${heightClass} flex-col justify-between rounded-xl border border-[#DCD0BA] bg-[#EFE8D9] p-4`}>
+        <div className="flex items-center gap-2 text-xs font-medium text-[#B87A1E]">
           <WifiOff className="h-4 w-4" />
-          <span>Map tiles unreachable — showing live telemetry fallback list</span>
+          <span>Map tiles unreachable — showing live corridor list</span>
         </div>
         <div className="mt-3 flex-1 space-y-2 overflow-y-auto">
           {shipments.map((s) => (
@@ -103,19 +103,19 @@ export function FleetMapClient({
               key={s.id}
               type="button"
               onClick={() => onSelectShipment?.(s)}
-              className="flex w-full items-center justify-between rounded border border-[#283548] bg-[#0F172A] px-3 py-2 text-left text-xs hover:border-[#E6DCC6]"
+              className="flex w-full items-center justify-between rounded-lg border border-[#DCD0BA] bg-[#FAF7F0] px-3 py-2 text-left text-xs hover:border-[#1D4A35]"
             >
               <div>
-                <span className="font-mono-num font-semibold text-[#F1F5F9]">{s.tracking_code}</span>
-                <span className="ml-2 text-[#94A3B8]">
+                <span className="font-mono-num font-semibold text-[#15392D]">{s.tracking_code}</span>
+                <span className="ml-2 text-[#5C7065]">
                   {s.origin_code} → {s.destination_code}
                 </span>
               </div>
               <div className="flex items-center gap-2">
-                <span className="font-mono-num text-[#F1F5F9]">
+                <span className="font-mono-num text-[#15392D]">
                   {s.current_lat?.toFixed(3) ?? "—"}, {s.current_lng?.toFixed(3) ?? "—"}
                 </span>
-                <span style={{ color: statusColor(s.display_status) }} className="font-medium">
+                <span style={{ color: statusColor(s.display_status) }} className="font-semibold">
                   {s.display_status}
                 </span>
               </div>
@@ -127,7 +127,7 @@ export function FleetMapClient({
   }
 
   return (
-    <div className={`relative ${heightClass} w-full overflow-hidden rounded-lg border border-[#283548]`}>
+    <div className={`relative ${heightClass} w-full overflow-hidden rounded-xl border border-[#C9D3BE]`}>
       <MapContainer
         center={center}
         zoom={selectedId ? 9 : 8}
@@ -146,12 +146,12 @@ export function FleetMapClient({
           <CircleMarker
             key={hub.id}
             center={[hub.lat, hub.lng]}
-            radius={hub.kind === "WAREHOUSE" ? 6.5 : 4.5}
+            radius={hub.kind === "WAREHOUSE" ? 7 : 5}
             pathOptions={{
-              color: "#0F172A",
-              fillColor: hub.kind === "WAREHOUSE" ? "#C89B3C" : "#334155",
+              color: "#FFF8ED",
+              fillColor: hub.kind === "WAREHOUSE" ? "#1D4A35" : "#4E6659",
               fillOpacity: 0.95,
-              weight: 1.5,
+              weight: 2,
             }}
           >
             <Tooltip direction="top" offset={[0, -4]} opacity={0.95}>
@@ -170,7 +170,7 @@ export function FleetMapClient({
                 pathOptions={{
                   color: t.color,
                   weight: t.isPrimary ? 4 : 2.5,
-                  opacity: t.isPrimary ? 0.95 : 0.65,
+                  opacity: t.isPrimary ? 0.95 : 0.7,
                 }}
               />
             ) : null}
@@ -203,18 +203,18 @@ export function FleetMapClient({
                 }}
               >
                 <Popup>
-                  <div className="min-w-[180px] text-xs text-[#0F172A]">
+                  <div className="min-w-[180px] text-xs text-[#15392D]">
                     <div className="flex items-center justify-between gap-2 font-semibold">
                       <span>{s.tracking_code}</span>
                       <span>{s.truck_code}</span>
                     </div>
-                    <div className="mt-1 text-[11px] text-slate-700">
+                    <div className="mt-1 text-[11px] text-[#5C7065]">
                       {s.origin_code} → {s.destination_code} ({s.corridor_label})
                     </div>
                     <div className="mt-1 font-medium">
                       {s.display_status} · {s.speed_kmh ?? 0} km/h
                     </div>
-                    <div className="mt-1 text-[11px] text-slate-600">Source: {s.data_source}</div>
+                    <div className="mt-1 text-[11px] text-[#5C7065]">Source: {s.data_source}</div>
                   </div>
                 </Popup>
               </Marker>
@@ -226,8 +226,8 @@ export function FleetMapClient({
             center={[replayOverride.lat, replayOverride.lng]}
             radius={10}
             pathOptions={{
-              color: "#0F172A",
-              fillColor: "#C89B3C",
+              color: "#FFF8ED",
+              fillColor: "#F2462E",
               fillOpacity: 0.9,
               weight: 2.5,
             }}
@@ -239,18 +239,15 @@ export function FleetMapClient({
         ) : null}
       </MapContainer>
 
-      <div className="pointer-events-none absolute bottom-2.5 left-2.5 z-[400] flex flex-wrap items-center gap-3 rounded-md border border-[#283548] bg-[#0F172A]/90 px-3 py-1.5 text-[11px] text-[#F1F5F9]">
+      <div className="pointer-events-none absolute bottom-2.5 left-2.5 z-[400] flex flex-wrap items-center gap-3 rounded-lg border border-[#DCD0BA] bg-[#FAF7F0]/95 px-3 py-1.5 text-[11px] font-medium text-[#15392D] shadow-xs">
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-[#4D9E7B]" /> In Transit
+          <span className="h-2 w-2 rounded-full bg-[#1D4A35]" /> In Transit / Delivered
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-[#5B92B3]" /> Out for Delivery
+          <span className="h-2 w-2 rounded-full bg-[#B87A1E]" /> Packed / Placed
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-[#C75D5D]" /> Delayed / Exception
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-[#7C85B8]" /> Signal Lost
+          <span className="h-2 w-2 rounded-full bg-[#F2462E]" /> Delayed / Signal Lost
         </span>
       </div>
     </div>

@@ -43,35 +43,35 @@ export default function ShipmentsBoardPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-base font-semibold text-[#E6DCC6]">Shipments Board</h1>
-          <p className="text-xs text-[#94A3B8]">Filterable paper manifest, health scores, SLA risk, and live ETA countdowns</p>
+          <h1 className="text-xl font-bold text-[#15392D]">Shipments Board</h1>
+          <p className="text-xs text-[#5C7065]">Filterable paper manifest, health scores, SLA risk, and live ETA countdowns</p>
         </div>
         <button
           type="button"
           onClick={() => setDispatchOpen(true)}
-          className="inline-flex items-center gap-1.5 rounded-md bg-[#E6DCC6] px-3.5 py-2 text-xs font-semibold text-[#0F172A] hover:bg-[#e7dac1]"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-[#1D4A35] px-3.5 py-2 text-xs font-semibold text-[#EEE5D4] hover:bg-[#15392D]"
         >
           <Plus className="h-3.5 w-3.5" />
           Dispatch Shipment
         </button>
       </div>
 
-      <div className="grid grid-cols-1 gap-2 rounded-lg border border-[#283548] bg-[#172033] p-3 text-xs sm:grid-cols-2 lg:grid-cols-6">
+      <div className="grid grid-cols-1 gap-2 rounded-xl border border-[#DCD0BA] bg-[#F7F2E8] p-3 text-xs sm:grid-cols-2 lg:grid-cols-6">
         <div className="relative lg:col-span-2">
-          <Search className="absolute top-2.5 left-2.5 h-3.5 w-3.5 text-[#94A3B8]" />
+          <Search className="absolute top-2.5 left-2.5 h-3.5 w-3.5 text-[#5C7065]" />
           <input
             type="text"
             placeholder="Search tracking code, SKU, driver, hub..."
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            className="w-full rounded border border-[#283548] bg-[#0F172A] py-2 pr-3 pl-8 text-[#F1F5F9] placeholder:text-[#94A3B8]"
+            className="w-full rounded-lg border border-[#DCD0BA] bg-[#FAF7F0] py-2 pr-3 pl-8 text-[#15392D] placeholder:text-[#7E8D83]"
           />
         </div>
 
         <select
           value={status}
           onChange={(e) => setStatus(e.target.value)}
-          className="rounded border border-[#283548] bg-[#0F172A] px-2.5 py-2 text-[#F1F5F9]"
+          className="rounded-lg border border-[#DCD0BA] bg-[#FAF7F0] px-2.5 py-2 text-[#15392D]"
         >
           <option value="">All Statuses</option>
           <option value="ORDER_PLACED">ORDER_PLACED</option>
@@ -85,7 +85,7 @@ export default function ShipmentsBoardPage() {
         <select
           value={health}
           onChange={(e) => setHealth(e.target.value)}
-          className="rounded border border-[#283548] bg-[#0F172A] px-2.5 py-2 text-[#F1F5F9]"
+          className="rounded-lg border border-[#DCD0BA] bg-[#FAF7F0] px-2.5 py-2 text-[#15392D]"
         >
           <option value="">All Health Bands</option>
           <option value="HEALTHY">HEALTHY</option>
@@ -96,7 +96,7 @@ export default function ShipmentsBoardPage() {
         <select
           value={priority}
           onChange={(e) => setPriority(e.target.value)}
-          className="rounded border border-[#283548] bg-[#0F172A] px-2.5 py-2 text-[#F1F5F9]"
+          className="rounded-lg border border-[#DCD0BA] bg-[#FAF7F0] px-2.5 py-2 text-[#15392D]"
         >
           <option value="">All Priorities</option>
           <option value="STANDARD">STANDARD</option>
@@ -107,7 +107,7 @@ export default function ShipmentsBoardPage() {
         <select
           value={source}
           onChange={(e) => setSource(e.target.value)}
-          className="rounded border border-[#283548] bg-[#0F172A] px-2.5 py-2 text-[#F1F5F9]"
+          className="rounded-lg border border-[#DCD0BA] bg-[#FAF7F0] px-2.5 py-2 text-[#15392D]"
         >
           <option value="">All Sources</option>
           <option value="SIMULATED">SIMULATED</option>
@@ -118,17 +118,17 @@ export default function ShipmentsBoardPage() {
       </div>
 
       {isLoading ? (
-        <div className="h-64 animate-pulse rounded-lg border border-[#283548] bg-[#172033]" />
+        <div className="h-64 animate-pulse rounded-xl border border-[#DCD0BA] bg-[#F7F2E8]" />
       ) : shipments.length === 0 ? (
-        <div className="rounded-lg border border-[#283548] bg-[#172033] p-8 text-center text-xs text-[#94A3B8]">
+        <div className="rounded-xl border border-[#DCD0BA] bg-[#F7F2E8] p-8 text-center text-xs text-[#5C7065]">
           No shipments match these filters.
         </div>
       ) : (
         <>
-          <div className="hidden overflow-x-auto rounded-lg border border-[#283548] bg-[#172033] md:block">
+          <div className="hidden overflow-x-auto rounded-xl border border-[#DCD0BA] bg-[#F7F2E8] md:block">
             <table className="w-full border-collapse text-left text-xs">
               <thead>
-                <tr className="border-b border-[#283548] text-[11px] text-[#94A3B8] uppercase">
+                <tr className="border-b border-[#DCD0BA] bg-[#EFE8D9] text-[11px] font-semibold text-[#5C7065] uppercase">
                   <th className="px-3.5 py-2.5">Tracking</th>
                   <th className="px-3.5 py-2.5">Route</th>
                   <th className="px-3.5 py-2.5">Cargo & Driver</th>
@@ -140,36 +140,36 @@ export default function ShipmentsBoardPage() {
                   <th className="px-3.5 py-2.5">Source</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#283548]/60">
+              <tbody className="divide-y divide-[#DCD0BA]/70">
                 {shipments.map((s) => (
                   <tr
                     key={s.id}
                     onClick={() => router.push(`/shipments/${s.id}`)}
-                    className="cursor-pointer transition-colors hover:bg-[#1E293B]"
+                    className="cursor-pointer transition-colors hover:bg-[#EFE7D8]"
                   >
-                    <td className="px-3.5 py-3 font-mono-num font-semibold text-[#E6DCC6]">
+                    <td className="px-3.5 py-3 font-mono-num font-bold text-[#15392D]">
                       <Link href={`/shipments/${s.id}`} onClick={(e) => e.stopPropagation()} className="hover:underline">
                         {s.tracking_code}
                       </Link>
                     </td>
                     <td className="px-3.5 py-3">
-                      <div className="font-medium text-[#F1F5F9]">
+                      <div className="font-semibold text-[#15392D]">
                         {s.origin_code} → {s.destination_code}
                       </div>
-                      <div className="text-[11px] text-[#94A3B8]">
+                      <div className="text-[11px] text-[#5C7065]">
                         {s.corridor_label} · {Math.round(s.route_progress_km)}/{Math.round(s.planned_distance_km)} km
                       </div>
                     </td>
                     <td className="px-3.5 py-3">
-                      <div className="font-mono-num text-[#F1F5F9]">
+                      <div className="font-mono-num font-medium text-[#15392D]">
                         {s.product_sku} ({s.quantity_cases} cs)
                       </div>
-                      <div className="text-[11px] text-[#94A3B8]">
+                      <div className="text-[11px] text-[#5C7065]">
                         {s.truck_code ?? "Unassigned"} · {s.driver_name ?? "—"}
                       </div>
                     </td>
                     <td className="px-3.5 py-3">
-                      <span className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${priorityBadgeStyle(s.priority)}`}>
+                      <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${priorityBadgeStyle(s.priority)}`}>
                         {s.priority}
                       </span>
                     </td>
@@ -179,14 +179,14 @@ export default function ShipmentsBoardPage() {
                     <td className="px-3.5 py-3">
                       <HealthPill score={s.health_score} band={s.health_band} />
                     </td>
-                    <td className="px-3.5 py-3 font-mono-num font-semibold">
+                    <td className="px-3.5 py-3 font-mono-num font-semibold text-[#15392D]">
                       {s.sla_risk_pct !== null ? `${s.sla_risk_pct}%` : "—"}
                     </td>
                     <td className="px-3.5 py-3">
-                      <div className="font-mono-num text-[#F1F5F9]">
+                      <div className="font-mono-num font-medium text-[#15392D]">
                         {s.current_status === "DELIVERED" ? "Delivered" : formatRelativeMinutes(s.promised_at, clockNow)}
                       </div>
-                      <div className="font-mono-num text-[11px] text-[#94A3B8]">
+                      <div className="font-mono-num text-[11px] text-[#5C7065]">
                         {formatSignalAge(s.last_telemetry_at, clockNow)}
                       </div>
                     </td>
@@ -204,13 +204,13 @@ export default function ShipmentsBoardPage() {
               <Link
                 key={s.id}
                 href={`/shipments/${s.id}`}
-                className="block rounded-lg border border-[#283548] bg-[#172033] p-3.5 text-xs"
+                className="block rounded-xl border border-[#DCD0BA] bg-[#F7F2E8] p-3.5 text-xs"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono-num font-bold text-[#E6DCC6]">{s.tracking_code}</span>
+                  <span className="font-mono-num font-bold text-[#15392D]">{s.tracking_code}</span>
                   <SourceBadge source={s.data_source} />
                 </div>
-                <div className="mt-1 flex items-center justify-between text-[#94A3B8]">
+                <div className="mt-1 flex items-center justify-between text-[#5C7065]">
                   <span>
                     {s.origin_code} → {s.destination_code} ({s.truck_code})
                   </span>
@@ -220,7 +220,7 @@ export default function ShipmentsBoardPage() {
                 </div>
                 <div className="mt-2 flex items-center justify-between">
                   <HealthPill score={s.health_score} band={s.health_band} />
-                  <span className="font-mono-num text-[#F1F5F9]">{formatRelativeMinutes(s.promised_at, clockNow)}</span>
+                  <span className="font-mono-num font-medium text-[#15392D]">{formatRelativeMinutes(s.promised_at, clockNow)}</span>
                 </div>
               </Link>
             ))}

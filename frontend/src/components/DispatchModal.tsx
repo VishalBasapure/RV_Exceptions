@@ -58,17 +58,17 @@ export function DispatchModal({ open, onClose, onCreated }: DispatchModalProps) 
   };
 
   return (
-    <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-lg rounded-xl border border-[#283548] bg-[#172033] shadow-2xl">
-        <div className="flex items-center justify-between border-b border-[#283548] px-5 py-3.5">
+    <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-[#15392D]/50 p-4 backdrop-blur-xs">
+      <div className="w-full max-w-lg rounded-xl border border-[#DCD0BA] bg-[#FAF7F0] shadow-2xl">
+        <div className="flex items-center justify-between border-b border-[#DCD0BA] px-5 py-3.5">
           <div>
-            <h2 className="text-sm font-semibold text-[#E6DCC6]">Dispatch Paper Shipment</h2>
-            <p className="text-[11px] text-[#94A3B8]">Creates SIMULATED shipment & auto-assigns an available truck</p>
+            <h2 className="text-sm font-semibold text-[#15392D]">Dispatch Paper Shipment</h2>
+            <p className="text-[11px] text-[#5C7065]">Creates simulated shipment & auto-assigns an available truck</p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded p-1 text-[#94A3B8] hover:bg-[#1E293B] hover:text-[#F1F5F9]"
+            className="rounded p-1 text-[#5C7065] hover:bg-[#EEE5D4] hover:text-[#15392D]"
           >
             <X className="h-4 w-4" />
           </button>
@@ -76,16 +76,16 @@ export function DispatchModal({ open, onClose, onCreated }: DispatchModalProps) 
 
         <form onSubmit={handleSubmit} className="space-y-4 p-5 text-xs">
           {error ? (
-            <div className="rounded border border-[#DF8686]/50 bg-[#DF8686]/15 px-3 py-2 text-[#DF8686]">{error}</div>
+            <div className="rounded-lg border border-[#F3C0B8] bg-[#FBEAE6] px-3 py-2 text-[#C9331E]">{error}</div>
           ) : null}
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label className="block space-y-1">
-              <span className="text-[#94A3B8]">Origin Hub</span>
+              <span className="font-medium text-[#5C7065]">Origin Hub</span>
               <select
                 value={originId}
                 onChange={(e) => setOriginId(e.target.value)}
-                className="w-full rounded border border-[#283548] bg-[#0F172A] px-2.5 py-2 text-[#F1F5F9]"
+                className="w-full rounded-lg border border-[#DCD0BA] bg-[#EEE5D4] px-2.5 py-2 text-[#15392D]"
               >
                 {HUB_LOCATIONS.map((h) => (
                   <option key={h.id} value={h.id}>
@@ -96,11 +96,11 @@ export function DispatchModal({ open, onClose, onCreated }: DispatchModalProps) 
             </label>
 
             <label className="block space-y-1">
-              <span className="text-[#94A3B8]">Destination Hub</span>
+              <span className="font-medium text-[#5C7065]">Destination Hub</span>
               <select
                 value={destId}
                 onChange={(e) => setDestId(e.target.value)}
-                className="w-full rounded border border-[#283548] bg-[#0F172A] px-2.5 py-2 text-[#F1F5F9]"
+                className="w-full rounded-lg border border-[#DCD0BA] bg-[#EEE5D4] px-2.5 py-2 text-[#15392D]"
               >
                 {HUB_LOCATIONS.map((h) => (
                   <option key={h.id} value={h.id}>
@@ -113,11 +113,11 @@ export function DispatchModal({ open, onClose, onCreated }: DispatchModalProps) 
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label className="block space-y-1">
-              <span className="text-[#94A3B8]">Paper SKU</span>
+              <span className="font-medium text-[#5C7065]">Paper SKU</span>
               <select
                 value={sku}
                 onChange={(e) => setSku(e.target.value)}
-                className="w-full rounded border border-[#283548] bg-[#0F172A] px-2.5 py-2 text-[#F1F5F9]"
+                className="w-full rounded-lg border border-[#DCD0BA] bg-[#EEE5D4] px-2.5 py-2 text-[#15392D]"
               >
                 {SKU_CATALOG.map((item) => (
                   <option key={item.code} value={item.code}>
@@ -128,11 +128,11 @@ export function DispatchModal({ open, onClose, onCreated }: DispatchModalProps) 
             </label>
 
             <label className="block space-y-1">
-              <span className="text-[#94A3B8]">Priority</span>
+              <span className="font-medium text-[#5C7065]">Priority</span>
               <select
                 value={priority}
                 onChange={(e) => setPriority(e.target.value as Priority)}
-                className="w-full rounded border border-[#283548] bg-[#0F172A] px-2.5 py-2 text-[#F1F5F9]"
+                className="w-full rounded-lg border border-[#DCD0BA] bg-[#EEE5D4] px-2.5 py-2 text-[#15392D]"
               >
                 <option value="STANDARD">STANDARD</option>
                 <option value="RUSH">RUSH</option>
@@ -143,26 +143,26 @@ export function DispatchModal({ open, onClose, onCreated }: DispatchModalProps) 
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <label className="block space-y-1">
-              <span className="text-[#94A3B8]">Quantity (cases)</span>
+              <span className="font-medium text-[#5C7065]">Quantity (cases)</span>
               <input
                 type="number"
                 min={1}
                 max={2000}
                 value={cases}
                 onChange={(e) => setCases(Math.max(1, Number(e.target.value)))}
-                className="font-mono-num w-full rounded border border-[#283548] bg-[#0F172A] px-2.5 py-2 text-[#F1F5F9]"
+                className="font-mono-num w-full rounded-lg border border-[#DCD0BA] bg-[#EEE5D4] px-2.5 py-2 text-[#15392D]"
               />
             </label>
 
             <div className="space-y-1">
-              <span className="text-[#94A3B8]">Est. Cargo Weight</span>
-              <div className="font-mono-num rounded border border-[#283548]/60 bg-[#0F172A]/60 px-2.5 py-2 text-[#E6DCC6]">
+              <span className="font-medium text-[#5C7065]">Est. Cargo Weight</span>
+              <div className="font-mono-num rounded-lg border border-[#DCD0BA] bg-[#EFE8D9] px-2.5 py-2 text-[#15392D]">
                 {computedWeightKg} kg
               </div>
             </div>
 
             <label className="block space-y-1">
-              <span className="text-[#94A3B8]">Promised Window (hrs)</span>
+              <span className="font-medium text-[#5C7065]">Promised Window (hrs)</span>
               <input
                 type="number"
                 step="0.5"
@@ -170,23 +170,23 @@ export function DispatchModal({ open, onClose, onCreated }: DispatchModalProps) 
                 max={48}
                 value={promisedHours}
                 onChange={(e) => setPromisedHours(Math.max(0.5, Number(e.target.value)))}
-                className="font-mono-num w-full rounded border border-[#283548] bg-[#0F172A] px-2.5 py-2 text-[#F1F5F9]"
+                className="font-mono-num w-full rounded-lg border border-[#DCD0BA] bg-[#EEE5D4] px-2.5 py-2 text-[#15392D]"
               />
             </label>
           </div>
 
-          <div className="flex items-center justify-end gap-2 border-t border-[#283548] pt-4">
+          <div className="flex items-center justify-end gap-2 border-t border-[#DCD0BA] pt-4">
             <button
               type="button"
               onClick={onClose}
-              className="rounded border border-[#283548] px-3.5 py-2 text-xs font-medium text-[#94A3B8] hover:text-[#F1F5F9]"
+              className="rounded-lg border border-[#DCD0BA] bg-[#EEE5D4] px-3.5 py-2 text-xs font-medium text-[#5C7065] hover:text-[#15392D]"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex items-center gap-1.5 rounded bg-[#E6DCC6] px-4 py-2 text-xs font-semibold text-[#0F172A] hover:bg-[#e7dac1] disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#1D4A35] px-4 py-2 text-xs font-semibold text-[#EEE5D4] hover:bg-[#15392D] disabled:opacity-50"
             >
               <Send className="h-3.5 w-3.5" />
               {submitting ? "Dispatching..." : "Dispatch & Spawn Truck"}
