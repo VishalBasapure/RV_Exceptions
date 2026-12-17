@@ -12,6 +12,8 @@ npm-debug.log*
 
 # Env & secrets
 .env
+.env.local
+.env*.local
 *.pem
 *firebase-adminsdk*.json
 service-account*.json
