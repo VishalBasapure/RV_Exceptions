@@ -356,3 +356,54 @@ export interface InventoryForecastSummary {
   top_recommendations: InventoryProjection[];
   recent_restock_orders: RestockOrderSummary[];
 }
+
+// ---------------------------------------------------------------- Agentic AI (Gemini copilot)
+
+export type AgentMode = "gemini" | "fallback" | "mock";
+export type ProposalKind = "RESTOCK" | "NOTIFY_CUSTOMER";
+export type ProposalStatus = "PENDING" | "APPROVED" | "REJECTED" | "SUPERSEDED";
+
+export interface AgentToolCall {
+  tool: string;
+  args: Record<string, unknown>;
+  summary: string;
+  ok: boolean;
+  ms: number;
+}
+
+export interface AgentProposal {
+  id: string;
+  kind: ProposalKind;
+  status: ProposalStatus;
+  title: string;
+  summary: string;
+  params: Record<string, unknown>;
+  shipment_id: string | null;
+  tracking_code: string | null;
+  created_by: string;
+  created_at: string;
+  decided_by: string | null;
+  decided_at: string | null;
+  result: Record<string, unknown> | null;
+}
+
+export interface AgentResponse {
+  answer: string;
+  mode: AgentMode;
+  model: string | null;
+  tool_calls: AgentToolCall[];
+  proposals: AgentProposal[];
+  notice: string | null;
+}
+
+export interface AgentStatus {
+  enabled: boolean;
+  model: string | null;
+  mode: AgentMode;
+  pending_proposals: number;
+}
+
+export interface AgentChatTurn {
+  role: "user" | "assistant";
+  text: string;
+}

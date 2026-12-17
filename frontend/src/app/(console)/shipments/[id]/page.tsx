@@ -11,6 +11,7 @@ import { FleetMap } from "@/components/FleetMap";
 import { HealthPill } from "@/components/HealthPill";
 import { SourceBadge } from "@/components/SourceBadge";
 import { Timeline } from "@/components/Timeline";
+import { AgentPanel } from "@/components/AgentPanel";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -210,6 +211,8 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
               </div>
             </div>
           </div>
+
+          <AgentPanel shipmentId={shipment.id} trackingCode={shipment.tracking_code} />
 
           <div className="rounded-xl border border-[#DCD0BA] bg-[#F7F2E8] p-4 text-xs">
             <div className="flex items-center gap-2 font-semibold tracking-wider text-[#15392D] uppercase">

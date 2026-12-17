@@ -11,7 +11,8 @@ CONFIG_DIR = ROOT_DIR / "config" if (ROOT_DIR / "config").exists() else Path(__f
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    # Reads backend/.env when run from backend/, or the repo-root .env (docker-compose uses root .env).
+    model_config = SettingsConfigDict(env_file=("../.env", ".env"), extra="ignore")
 
     database_url: str = "postgresql+psycopg://papertrail:papertrail@localhost:5432/papertrail"
     auth_mode: str = "local"  # "local" | "firebase"
@@ -23,6 +24,12 @@ class Settings(BaseSettings):
     ingest_api_key: str = "dev-ingest-key-papertrail"
     cors_origins: str = "http://localhost:3000"
     telemetry_retention_hours: int = 24
+
+    # Agentic AI (Gemini). Key stays server-side only — never expose to the frontend.
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-2.5-flash"
+    gemini_fallback_model: str = "gemini-flash-latest"
+    agent_max_steps: int = 6
 
     @property
     def cors_origin_list(self) -> list[str]:
