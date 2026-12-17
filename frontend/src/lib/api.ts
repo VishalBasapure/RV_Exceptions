@@ -1,4 +1,8 @@
 import type {
+  AgentChatTurn,
+  AgentProposal,
+  AgentResponse,
+  AgentStatus,
   AlertItem,
   CreateShipmentInput,
   IntegrityResult,
@@ -315,6 +319,62 @@ export const api = {
       body: JSON.stringify({ location_id: locationId, product_sku: productSku, cases, priority }),
     });
   },
+
+  // ---------------------------------------------------------------- Agentic AI copilot
+  async getAgentStatus(): Promise<AgentStatus> {
+    if (IS_MOCK_MODE) return { enabled: false, model: null, mode: "mock", pending_proposals: 0 };
+    return request<AgentStatus>("/agent/status");
+  },
+
+  async explainShipment(shipmentId: string): Promise<AgentResponse> {
+    if (IS_MOCK_MODE) return mockAgentAnswer(shipmentId);
+    return request<AgentResponse>(`/agent/explain/${encodeURIComponent(shipmentId)}`, { method: "POST" });
+  },
+
+  async agentChat(message: string, shipmentId?: string, history: AgentChatTurn[] = []): Promise<AgentResponse> {
+    if (IS_MOCK_MODE) return mockAgentAnswer(shipmentId);
+    return request<AgentResponse>("/agent/chat", {
+      method: "POST",
+      body: JSON.stringify({ message, shipment_id: shipmentId, history: history.slice(-8) }),
+    });
+  },
+
+  async getAgentProposals(params?: { status?: string; shipment_id?: string }): Promise<AgentProposal[]> {
+    if (IS_MOCK_MODE) return [];
+    const qs = new URLSearchParams();
+    qs.set("status", params?.status ?? "PENDING");
+    if (params?.shipment_id) qs.set("shipment_id", params.shipment_id);
+    const res = await request<{ items: AgentProposal[] }>(`/agent/proposals?${qs.toString()}`);
+    return res.items;
+  },
+
+  async approveProposal(id: string, editedMessage?: string): Promise<AgentProposal> {
+    return request<AgentProposal>(`/agent/proposals/${encodeURIComponent(id)}/approve`, {
+      method: "POST",
+      body: JSON.stringify(editedMessage ? { message: editedMessage } : {}),
+    });
+  },
+
+  async rejectProposal(id: string): Promise<AgentProposal> {
+    return request<AgentProposal>(`/agent/proposals/${encodeURIComponent(id)}/reject`, { method: "POST" });
+  },
 };
+
+function mockAgentAnswer(shipmentId?: string): AgentResponse {
+  const s = shipmentId ? mockEngine.getShipment(shipmentId) : undefined;
+  const answer = s
+    ? `**Status:** ${s.display_status} · SLA risk ${s.sla_risk_pct ?? 0}%\n\n**Why:**\n- ${
+        s.why_late_summary ?? "No delay signals detected."
+      }\n\n**Next step:** ${s.recommended_action ?? "Keep monitoring."}`
+    : "Mock mode: connect the backend (NEXT_PUBLIC_MOCK_MODE=false) to use the Gemini agent.";
+  return {
+    answer,
+    mode: "mock",
+    model: null,
+    tool_calls: [],
+    proposals: [],
+    notice: "Mock mode — Gemini agent runs only with the real backend.",
+  };
+}
 
 export { API_URL };
