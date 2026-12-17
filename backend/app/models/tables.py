@@ -308,3 +308,53 @@ class Alert(Base):
         Index("ux_alert_open", "shipment_id", "alert_type", unique=True, postgresql_where=text("status <> 'RESOLVED'")),
         Index("ix_alerts_status_sev", "status", "severity", text("opened_at DESC")),
     )
+
+
+class InventoryLevel(Base):
+    __tablename__ = "inventory_levels"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    location_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("locations.id"), nullable=False)
+    product_sku: Mapped[str] = mapped_column(Text, nullable=False)
+    on_hand_cases: Mapped[int] = mapped_column(Integer, nullable=False)
+    reserved_cases: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    daily_demand_cases: Mapped[float] = mapped_column(Numeric(8, 2), nullable=False)
+    demand_std_cases: Mapped[float] = mapped_column(Numeric(8, 2), default=2.0, nullable=False)
+    reorder_point_cases: Mapped[int] = mapped_column(Integer, nullable=False)
+    safety_stock_cases: Mapped[int] = mapped_column(Integer, nullable=False)
+    target_stock_cases: Mapped[int] = mapped_column(Integer, nullable=False)
+    lead_time_hours: Mapped[float] = mapped_column(Numeric(6, 2), default=24.0, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    __table_args__ = (
+        CheckConstraint("on_hand_cases >= 0", name="ck_inv_on_hand"),
+        CheckConstraint("reserved_cases >= 0", name="ck_inv_reserved"),
+        CheckConstraint("daily_demand_cases > 0", name="ck_inv_demand"),
+        CheckConstraint("demand_std_cases >= 0", name="ck_inv_demand_std"),
+        CheckConstraint("target_stock_cases > 0", name="ck_inv_target"),
+        CheckConstraint("lead_time_hours > 0", name="ck_inv_lead"),
+        UniqueConstraint("location_id", "product_sku", name="uq_inv_loc_sku"),
+        Index("ix_inv_loc", "location_id"),
+    )
+
+
+class RestockOrder(Base):
+    __tablename__ = "restock_orders"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    location_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("locations.id"), nullable=False)
+    source_location_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("locations.id"), nullable=False)
+    product_sku: Mapped[str] = mapped_column(Text, nullable=False)
+    recommended_cases: Mapped[int] = mapped_column(Integer, nullable=False)
+    status: Mapped[str] = mapped_column(Text, default="PENDING", nullable=False)
+    shipment_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("shipments.id"), nullable=True)
+    rationale: Mapped[str] = mapped_column(Text, nullable=False)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    __table_args__ = (
+        CheckConstraint("recommended_cases > 0", name="ck_restock_cases"),
+        CheckConstraint("status IN ('PENDING','APPROVED','DISPATCHED','DISMISSED')", name="ck_restock_status"),
+        Index("ix_restock_status", "status", text("created_at DESC")),
+    )

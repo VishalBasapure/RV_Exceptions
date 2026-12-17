@@ -5,7 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .db import SessionLocal
-from .models import Location, SimState, Supplier, User, Vehicle
+from .models import InventoryLevel, Location, SimState, Supplier, User, Vehicle
 
 HUBS = [
     ("BLR", "Peenya Warehouse, Bengaluru", "WAREHOUSE", 13.0285, 77.5197),
@@ -47,6 +47,27 @@ SUPPLIERS = [
 ]
 
 
+INVENTORY_SEEDS = [
+    # (location_code, sku, on_hand, reserved, daily_demand, demand_std, safety, rop, target, lead_hours)
+    ("BLR", "COPY-20LB", 190, 10, 90.0, 12.0, 110, 245, 600, 36.0),
+    ("BLR", "CARDSTOCK-80LB", 120, 10, 45.0, 7.0, 60, 130, 350, 36.0),
+    ("BLR", "GLOSSY-BROCHURE", 340, 20, 40.0, 6.0, 50, 110, 450, 36.0),
+    ("BLR", "LEGAL-85X14", 280, 10, 30.0, 5.0, 45, 90, 350, 36.0),
+    ("BLR", "RECYCLED-100", 0, 0, 35.0, 6.0, 50, 105, 300, 36.0),
+    ("MYS", "COPY-20LB", 38, 8, 28.0, 5.5, 25, 65, 200, 18.0),
+    ("MYS", "CARDSTOCK-80LB", 74, 4, 12.0, 2.5, 15, 35, 120, 18.0),
+    ("ECP", "COPY-20LB", 52, 12, 34.0, 6.0, 28, 70, 240, 12.0),
+    ("ECP", "GLOSSY-BROCHURE", 14, 4, 18.0, 3.5, 18, 40, 140, 12.0),
+    ("WFD", "RECYCLED-100", 110, 10, 24.0, 4.0, 22, 55, 180, 12.0),
+    ("WFD", "COPY-20LB", 145, 15, 30.0, 5.0, 25, 65, 220, 12.0),
+    ("TUM", "CARDSTOCK-80LB", 22, 6, 16.0, 3.0, 16, 40, 130, 20.0),
+    ("HSN", "GLOSSY-BROCHURE", 19, 3, 15.0, 3.0, 15, 38, 120, 24.0),
+    ("MNG", "LEGAL-85X14", 68, 8, 14.0, 2.5, 18, 45, 140, 30.0),
+    ("HOS", "COPY-20LB", 92, 10, 22.0, 4.0, 20, 50, 170, 16.0),
+    ("YHK", "CARDSTOCK-80LB", 0, 0, 14.0, 3.0, 14, 34, 110, 12.0),
+]
+
+
 def _hash_pw(password: str) -> str:
     return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
 
@@ -78,6 +99,31 @@ def run_seed(db: Session) -> None:
                 running=False,
             )
         )
+
+    db.flush()
+    locs_by_code = {loc.code: loc for loc in db.scalars(select(Location))}
+    for loc_code, sku, on_hand, reserved, demand, std, safety, rop, target, lead_h in INVENTORY_SEEDS:
+        loc = locs_by_code.get(loc_code)
+        if not loc:
+            continue
+        exists = db.scalar(
+            select(InventoryLevel).where(InventoryLevel.location_id == loc.id, InventoryLevel.product_sku == sku)
+        )
+        if not exists:
+            db.add(
+                InventoryLevel(
+                    location_id=loc.id,
+                    product_sku=sku,
+                    on_hand_cases=on_hand,
+                    reserved_cases=reserved,
+                    daily_demand_cases=demand,
+                    demand_std_cases=std,
+                    safety_stock_cases=safety,
+                    reorder_point_cases=rop,
+                    target_stock_cases=target,
+                    lead_time_hours=lead_h,
+                )
+            )
 
     db.commit()
 

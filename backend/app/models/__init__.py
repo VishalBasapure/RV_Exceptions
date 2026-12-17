@@ -1,8 +1,10 @@
 from .tables import (
     Alert,
     Base,
+    InventoryLevel,
     Location,
     RejectedEvent,
+    RestockOrder,
     Shipment,
     ShipmentEvent,
     SimState,
@@ -24,4 +26,6 @@ __all__ = [
     "TelemetryPoint",
     "RejectedEvent",
     "Alert",
+    "InventoryLevel",
+    "RestockOrder",
 ]

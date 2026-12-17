@@ -285,3 +285,74 @@ export interface PostEventInput {
   note?: string;
   idempotency_key: string;
 }
+
+export type InventoryStatusBand = "HEALTHY" | "LOW_STOCK" | "CRITICAL" | "OUT_OF_STOCK";
+
+export interface InventoryProjectionDay {
+  day: number;
+  label: string;
+  projected_cases: number;
+  low_band: number;
+  high_band: number;
+  inbound_arriving: number;
+}
+
+export interface InventoryProjection {
+  id: string;
+  location_id: string;
+  location_code: string;
+  location_name: string;
+  product_sku: string;
+  on_hand_cases: number;
+  reserved_cases: number;
+  available_cases: number;
+  daily_demand_cases: number;
+  demand_std_cases: number;
+  safety_stock_cases: number;
+  reorder_point_cases: number;
+  target_stock_cases: number;
+  lead_time_hours: number;
+  days_of_supply: number;
+  hours_to_stockout: number;
+  predicted_stockout_day: number | null;
+  stockout_risk_pct: number;
+  status_band: InventoryStatusBand;
+  inbound_cases: number;
+  inbound_delayed_cases: number;
+  effective_eta_hours: number | null;
+  missed_window: boolean;
+  recommended_cases: number;
+  recommended_priority: Priority;
+  source_location_id: string;
+  source_location_code: string;
+  est_restock_co2e_kg: number;
+  rationale: string;
+  projection_7d: InventoryProjectionDay[];
+}
+
+export interface RestockOrderSummary {
+  id: string;
+  location_code: string;
+  source_code: string;
+  product_sku: string;
+  recommended_cases: number;
+  status: "PENDING" | "APPROVED" | "DISPATCHED" | "DISMISSED";
+  shipment_id: string | null;
+  rationale: string;
+  created_at: string;
+}
+
+export interface InventoryForecastSummary {
+  total_sku_nodes: number;
+  counts: {
+    healthy: number;
+    low_stock: number;
+    critical: number;
+    out_of_stock: number;
+  };
+  total_on_hand_cases: number;
+  total_recommended_cases: number;
+  demand_series: { label: string; actual: number | null; forecast: number }[];
+  top_recommendations: InventoryProjection[];
+  recent_restock_orders: RestockOrderSummary[];
+}

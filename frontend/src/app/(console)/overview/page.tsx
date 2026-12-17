@@ -3,9 +3,10 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { formatRelativeMinutes } from "@/lib/format";
+import { useEnabledWarehouses } from "@/lib/warehousePrefs";
 import { KpiCard } from "@/components/KpiCard";
 import { FleetMap } from "@/components/FleetMap";
 import { Ticker } from "@/components/Ticker";
@@ -27,12 +28,16 @@ const WAREHOUSE_SLIDES = [
   { code: "BLR", name: "Peenya Warehouse (WH-BLR)", location: "Bengaluru West", baseUtil: 78 },
   { code: "ECP", name: "Electronic City Hub (WH-ECP)", location: "Bengaluru South", baseUtil: 64 },
   { code: "WFD", name: "Whitefield Branch (WH-WFD)", location: "Bengaluru East", baseUtil: 71 },
+  { code: "MYS", name: "Mysuru Branch (WH-MYS)", location: "Mysuru", baseUtil: 58 },
+  { code: "TUM", name: "Tumakuru Hub (WH-TUM)", location: "Tumakuru", baseUtil: 61 },
 ];
 
 type MapFilterTab = "ALL" | "IN_TRANSIT" | "DELAYED" | "DELIVERED";
 
 export default function OverviewPage() {
   const router = useRouter();
+  const queryClient = useQueryClient();
+  const { enabledCodes, multiWarehouseEnabled } = useEnabledWarehouses();
   const [includeSimulated, setIncludeSimulated] = useState(true);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [mapTab, setMapTab] = useState<MapFilterTab>("ALL");
@@ -60,6 +65,16 @@ export default function OverviewPage() {
   const { data: ticker = [] } = useQuery({
     queryKey: ["ticker"],
     queryFn: () => api.getTicker(),
+  });
+
+  const { data: invForecast } = useQuery({
+    queryKey: ["inventory", "forecast"],
+    queryFn: () => api.getInventoryForecast(),
+  });
+
+  const { data: allInventory = [] } = useQuery({
+    queryKey: ["inventory"],
+    queryFn: () => api.getInventory(),
   });
 
   const clockNow = simStatus?.sim_now ?? new Date().toISOString();
@@ -95,8 +110,30 @@ export default function OverviewPage() {
     mapShipments[0] ??
     null;
 
-  // Live Fleet Health Distribution for Donut
+  // Live Inventory Health Distribution for Donut (scoped to enabled warehouses)
+  const scopedInventory = useMemo(
+    () => allInventory.filter((i) => enabledCodes.includes(i.location_code)),
+    [allInventory, enabledCodes]
+  );
+
   const healthCounts = useMemo(() => {
+    if (scopedInventory.length > 0) {
+      const total = Math.max(1, scopedInventory.length);
+      const healthy = scopedInventory.filter((i) => i.status_band === "HEALTHY").length;
+      const low = scopedInventory.filter((i) => i.status_band === "LOW_STOCK").length;
+      const critical = scopedInventory.filter((i) => i.status_band === "CRITICAL").length;
+      const oos = scopedInventory.filter((i) => i.status_band === "OUT_OF_STOCK").length;
+      return {
+        total: scopedInventory.length,
+        label: "Products",
+        items: [
+          { label: "Healthy", count: healthy, pct: Math.round((healthy / total) * 100), color: "#1D4A35" },
+          { label: "Running Low", count: low, pct: Math.round((low / total) * 100), color: "#C58B2B" },
+          { label: "Urgent", count: critical, pct: Math.round((critical / total) * 100), color: "#F2462E" },
+          { label: "Out of Stock", count: oos, pct: Math.round((oos / total) * 100), color: "#7B8C82" },
+        ],
+      };
+    }
     const healthy = shipments.filter((s) => s.health_band === "HEALTHY").length;
     const watch = shipments.filter((s) => s.health_band === "WATCH").length;
     const atRisk = shipments.filter((s) => s.health_band === "AT_RISK").length;
@@ -104,6 +141,7 @@ export default function OverviewPage() {
     const total = Math.max(1, shipments.length);
     return {
       total: shipments.length,
+      label: "Shipments",
       items: [
         { label: "Healthy", count: healthy, pct: Math.round((healthy / total) * 100), color: "#1D4A35" },
         { label: "Watch", count: watch, pct: Math.round((watch / total) * 100), color: "#C58B2B" },
@@ -111,7 +149,7 @@ export default function OverviewPage() {
         { label: "Delivered", count: terminal, pct: Math.round((terminal / total) * 100), color: "#7B8C82" },
       ],
     };
-  }, [shipments]);
+  }, [shipments, scopedInventory]);
 
   // Live Pipeline Stage Counts
   const stageCounts = useMemo(() => {
@@ -125,26 +163,31 @@ export default function OverviewPage() {
     ];
   }, [shipments]);
 
-  // Live Corridor Bar Data
-  const corridorBars = useMemo(() => {
-    const map = new Map<string, { active: number; total: number }>();
-    for (const s of shipments) {
-      const label = (s.corridor_label ?? "Other").split("/")[0].trim();
-      const entry = map.get(label) ?? { active: 0, total: 0 };
-      entry.total += 1;
-      if (s.current_status === "IN_TRANSIT" || s.current_status === "OUT_FOR_DELIVERY") entry.active += 1;
-      map.set(label, entry);
-    }
-    return Array.from(map.entries()).slice(0, 6);
-  }, [shipments]);
+  const activeSlides = useMemo(() => {
+    const filtered = WAREHOUSE_SLIDES.filter((w) => enabledCodes.includes(w.code));
+    return filtered.length > 0 ? filtered : [WAREHOUSE_SLIDES[0]];
+  }, [enabledCodes]);
 
-  const currentWh = WAREHOUSE_SLIDES[whIndex % WAREHOUSE_SLIDES.length];
+  const currentWh = activeSlides[whIndex % activeSlides.length];
   const whActiveCount = shipments.filter(
     (s) => (s.origin_code === currentWh.code || s.destination_code === currentWh.code) && s.current_status !== "DELIVERED"
   ).length;
   const whUtilPct = Math.min(96, currentWh.baseUtil + whActiveCount * 2);
 
   const topInsight = needsAttention[0] ?? null;
+  const topRestock = scopedInventory.find((i) => i.recommended_cases > 0) ?? null;
+
+  const handleQuickRestock = async () => {
+    if (!topRestock) return;
+    const res = await api.executeRestock(
+      topRestock.location_id,
+      topRestock.product_sku,
+      topRestock.recommended_cases,
+      topRestock.recommended_priority
+    );
+    await queryClient.invalidateQueries();
+    router.push(`/shipments/${res.shipment_id}`);
+  };
 
   if (isError) {
     return (
@@ -343,10 +386,10 @@ export default function OverviewPage() {
               <h2 className="text-sm font-semibold text-[#15392D]">Warehouse Utilization</h2>
             </div>
             <Link
-              href={`/shipments?origin=${currentWh.code}`}
+              href="/settings"
               className="inline-flex items-center gap-1 text-xs font-medium text-[#1D4A35] hover:underline"
             >
-              View layout <ArrowUpRight className="h-3.5 w-3.5" />
+              {multiWarehouseEnabled ? `${activeSlides.length} active` : "Add warehouses"} <ArrowUpRight className="h-3.5 w-3.5" />
             </Link>
           </div>
 
@@ -358,22 +401,26 @@ export default function OverviewPage() {
             />
             <div className="absolute inset-0 bg-gradient-to-t from-[#10261D]/90 via-[#10261D]/25 to-transparent" />
 
-            <button
-              type="button"
-              onClick={() => setWhIndex((i) => (i - 1 + WAREHOUSE_SLIDES.length) % WAREHOUSE_SLIDES.length)}
-              className="absolute top-1/2 left-2.5 -translate-y-1/2 rounded-full bg-[#FAF7F0]/90 p-1.5 text-[#15392D] shadow hover:bg-white"
-              aria-label="Previous warehouse"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setWhIndex((i) => (i + 1) % WAREHOUSE_SLIDES.length)}
-              className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-full bg-[#FAF7F0]/90 p-1.5 text-[#15392D] shadow hover:bg-white"
-              aria-label="Next warehouse"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
+            {activeSlides.length > 1 ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setWhIndex((i) => (i - 1 + activeSlides.length) % activeSlides.length)}
+                  className="absolute top-1/2 left-2.5 -translate-y-1/2 rounded-full bg-[#FAF7F0]/90 p-1.5 text-[#15392D] shadow hover:bg-white"
+                  aria-label="Previous warehouse"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setWhIndex((i) => (i + 1) % activeSlides.length)}
+                  className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-full bg-[#FAF7F0]/90 p-1.5 text-[#15392D] shadow hover:bg-white"
+                  aria-label="Next warehouse"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </>
+            ) : null}
 
             <div className="absolute right-0 bottom-0 left-0 p-4 text-[#FFF8ED]">
               <div className="flex items-center justify-between gap-2 text-xs">
@@ -387,10 +434,16 @@ export default function OverviewPage() {
                 <div className="h-full rounded-full bg-[#7BC4A3]" style={{ width: `${whUtilPct}%` }} />
               </div>
               <div className="mt-2 flex items-center justify-between text-[11px] text-[#DFE8D3]">
-                <span>{100 - whUtilPct}% capacity available · {currentWh.location}</span>
-                <span className="font-mono-num">
-                  0{whIndex + 1} / 0{WAREHOUSE_SLIDES.length}
-                </span>
+                <span>{100 - whUtilPct}% capacity free · {currentWh.location}</span>
+                {activeSlides.length > 1 ? (
+                  <span className="font-mono-num">
+                    0{(whIndex % activeSlides.length) + 1} / 0{activeSlides.length}
+                  </span>
+                ) : (
+                  <Link href="/inventory" className="font-semibold text-[#FFF8ED] underline">
+                    View stock →
+                  </Link>
+                )}
               </div>
             </div>
           </div>
@@ -401,9 +454,14 @@ export default function OverviewPage() {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Inventory / Fleet Health Donut */}
         <section className="rounded-xl border border-[#DCD0BA] bg-[#F7F2E8] p-4 shadow-xs lg:col-span-4">
-          <div className="flex items-center gap-2">
-            <Package className="h-4 w-4 text-[#1D4A35]" />
-            <h2 className="text-sm font-semibold text-[#15392D]">Fleet Health Distribution</h2>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Package className="h-4 w-4 text-[#1D4A35]" />
+              <h2 className="text-sm font-semibold text-[#15392D]">Inventory Health</h2>
+            </div>
+            <Link href="/inventory" className="text-[11px] font-semibold text-[#1D4A35] hover:underline">
+              Predictors →
+            </Link>
           </div>
 
           <div className="mt-4 flex items-center justify-around gap-4">
@@ -432,7 +490,9 @@ export default function OverviewPage() {
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
                 <span className="font-mono-num text-xl font-bold text-[#15392D]">{healthCounts.total}</span>
-                <span className="text-[9px] font-semibold tracking-wider text-[#5C7065] uppercase">Shipments</span>
+                <span className="text-[9px] font-semibold tracking-wider text-[#5C7065] uppercase">
+                  {healthCounts.label}
+                </span>
               </div>
             </div>
 
@@ -457,7 +517,7 @@ export default function OverviewPage() {
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <BarChart2 className="h-4 w-4 text-[#1D4A35]" />
-              <h2 className="text-sm font-semibold text-[#15392D]">Corridor Activity</h2>
+              <h2 className="text-sm font-semibold text-[#15392D]">Demand Forecast</h2>
             </div>
 
             <div className="flex rounded-lg border border-[#DCD0BA] bg-[#EEE5D4] p-0.5 text-[11px] font-medium">
@@ -468,7 +528,7 @@ export default function OverviewPage() {
                   midTab === "CHART" ? "bg-[#1D4A35] text-[#EEE5D4]" : "text-[#5C7065]"
                 }`}
               >
-                Corridors
+                7-Day Demand
               </button>
               <button
                 type="button"
@@ -484,23 +544,33 @@ export default function OverviewPage() {
 
           {midTab === "CHART" ? (
             <div className="mt-4 flex flex-1 flex-col justify-end">
-              <div className="flex h-32 items-end justify-between gap-2 border-b border-[#DCD0BA] px-2 pb-1">
-                {corridorBars.map(([label, counts]) => {
-                  const maxTotal = Math.max(1, ...corridorBars.map(([, c]) => c.total));
-                  const hTotal = Math.max(16, Math.round((counts.total / maxTotal) * 100));
-                  const hActive = Math.max(8, Math.round((counts.active / maxTotal) * 100));
+              <div className="mb-2 flex items-center justify-center gap-4 text-[10px] font-medium text-[#5C7065]">
+                <span className="inline-flex items-center gap-1">
+                  <span className="h-2 w-2 rounded-xs bg-[#1D4A35]" /> Actual
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="h-2 w-2 rounded-xs bg-[#9DB1A3]" /> Forecast
+                </span>
+              </div>
+              <div className="flex h-28 items-end justify-between gap-2 border-b border-[#DCD0BA] px-2 pb-1">
+                {(invForecast?.demand_series ?? []).map((pt) => {
+                  const maxD = Math.max(1, ...(invForecast?.demand_series ?? []).map((d) => Math.max(d.forecast, d.actual ?? 0)));
+                  const hFc = Math.max(14, Math.round((pt.forecast / maxD) * 96));
+                  const hAct = pt.actual !== null ? Math.max(10, Math.round((pt.actual / maxD) * 96)) : 0;
                   return (
-                    <div key={label} className="flex flex-1 flex-col items-center gap-1">
+                    <div key={pt.label} className="flex flex-1 flex-col items-center gap-1">
                       <div className="flex w-full items-end justify-center gap-1">
-                        <div
-                          className="w-2.5 rounded-t bg-[#1D4A35]"
-                          style={{ height: `${hActive}px` }}
-                          title={`${label}: ${counts.active} active`}
-                        />
+                        {pt.actual !== null ? (
+                          <div
+                            className="w-2.5 rounded-t bg-[#1D4A35]"
+                            style={{ height: `${hAct}px` }}
+                            title={`${pt.label} Actual: ${pt.actual} cases`}
+                          />
+                        ) : null}
                         <div
                           className="w-2.5 rounded-t bg-[#9DB1A3]"
-                          style={{ height: `${hTotal}px` }}
-                          title={`${label}: ${counts.total} total`}
+                          style={{ height: `${hFc}px` }}
+                          title={`${pt.label} Forecast: ${pt.forecast} cases`}
                         />
                       </div>
                     </div>
@@ -508,9 +578,9 @@ export default function OverviewPage() {
                 })}
               </div>
               <div className="mt-1.5 flex justify-between px-1 text-[10px] font-medium text-[#5C7065]">
-                {corridorBars.map(([label]) => (
-                  <span key={label} className="truncate text-center">
-                    {label}
+                {(invForecast?.demand_series ?? []).map((pt) => (
+                  <span key={pt.label} className="flex-1 text-center">
+                    {pt.label}
                   </span>
                 ))}
               </div>
@@ -534,7 +604,43 @@ export default function OverviewPage() {
             </Link>
           </div>
 
-          {topInsight ? (
+          {topRestock ? (
+            <div className="mt-3 space-y-2.5">
+              <div className="rounded-xl bg-[#FAF7F0] p-4 text-[#15392D]">
+                <div className="flex items-center gap-1.5 text-[10px] font-bold tracking-wider text-[#F2462E] uppercase">
+                  <AlertTriangle className="h-3.5 w-3.5" />
+                  STOCK ALERT · {topRestock.status_band.replace("_", " ")}
+                </div>
+                <div className="mt-1 font-mono-num text-sm font-bold text-[#15392D]">
+                  {topRestock.product_sku} · Order +{topRestock.recommended_cases} cases
+                </div>
+                <p className="mt-1 text-xs leading-relaxed text-[#5C7065]">{topRestock.rationale}</p>
+                <div className="mt-3 flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={handleQuickRestock}
+                    className="rounded-lg bg-[#1D4A35] px-3 py-1.5 text-xs font-semibold text-[#EEE5D4] hover:bg-[#15392D]"
+                  >
+                    Restock +{topRestock.recommended_cases} Cases
+                  </button>
+                  <Link href="/inventory" className="text-xs font-semibold text-[#1D4A35] hover:underline">
+                    See all stock →
+                  </Link>
+                </div>
+              </div>
+
+              {topInsight ? (
+                <div className="flex items-center justify-between gap-2 rounded-lg border border-[#EEE5D4]/20 bg-[#1D4A35]/70 px-3 py-2 text-[11px] text-[#EEE5D4]">
+                  <span className="truncate">
+                    <strong>Delivery watch:</strong> {topInsight.tracking_code} ({topInsight.display_status.replace("_", " ")})
+                  </span>
+                  <Link href={`/shipments/${topInsight.id}`} className="shrink-0 font-semibold underline">
+                    Inspect
+                  </Link>
+                </div>
+              ) : null}
+            </div>
+          ) : topInsight ? (
             <div className="mt-3 rounded-xl bg-[#FAF7F0] p-4 text-[#15392D]">
               <div className="flex items-center gap-1.5 text-[10px] font-bold tracking-wider text-[#F2462E] uppercase">
                 <AlertTriangle className="h-3.5 w-3.5" />

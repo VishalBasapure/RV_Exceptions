@@ -25,6 +25,7 @@ import {
   Play,
   Plus,
   Search,
+  Settings,
   Sliders,
   Truck,
 } from "lucide-react";
@@ -33,6 +34,10 @@ const NAV_GROUPS = [
   {
     group: "MAIN",
     items: [{ href: "/overview", label: "Control Tower", icon: Home }],
+  },
+  {
+    group: "PLAN & INVENTORY",
+    items: [{ href: "/inventory", label: "SKUs & Inventory", icon: Package }],
   },
   {
     group: "OPERATIONS",
@@ -47,6 +52,7 @@ const NAV_GROUPS = [
     items: [
       { href: "/sustainability", label: "Sustainability", icon: Leaf },
       { href: "/driver?code=DM-2026-000101", label: "Driver GPS", icon: MapPin, matchPath: "/driver" },
+      { href: "/settings", label: "Settings", icon: Settings },
     ],
   },
 ];
@@ -295,9 +301,9 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
       <nav className="fixed right-0 bottom-0 left-0 z-40 flex items-center justify-around border-t border-[#DCD0BA] bg-[#F8F4EC]/95 py-2 backdrop-blur md:hidden">
         {[
           { href: "/overview", label: "Overview", icon: Home },
-          { href: "/shipments", label: "Shipments", icon: Package },
+          { href: "/inventory", label: "Inventory", icon: Package },
+          { href: "/shipments", label: "Shipments", icon: Truck },
           { href: "/alerts", label: "Alerts", icon: Bell },
-          { href: "/sustainability", label: "SDG", icon: BarChart3 },
           { href: "/ops", label: "Ops", icon: Sliders },
         ].map((item) => {
           const active = pathname === item.href || pathname.startsWith(`${item.href}/`);

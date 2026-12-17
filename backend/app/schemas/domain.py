@@ -79,3 +79,17 @@ class TelemetryPointIn(BaseModel):
 
 class TelemetryBatchIn(BaseModel):
     points: list[TelemetryPointIn] = Field(min_length=1, max_length=500)
+
+
+class ExecuteRestockRequest(BaseModel):
+    location_id: UUID
+    product_sku: str
+    cases: int = Field(gt=0, le=10000)
+    priority: Literal["STANDARD", "RUSH", "CRITICAL"] = "RUSH"
+    source_location_id: UUID | None = None
+
+
+class ConsumeStockRequest(BaseModel):
+    location_id: UUID
+    product_sku: str
+    cases: int = Field(gt=0, le=5000)

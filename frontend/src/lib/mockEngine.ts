@@ -6,10 +6,14 @@ import type {
   EventType,
   HealthReason,
   IntegrityResult,
+  InventoryForecastSummary,
+  InventoryProjection,
+  InventoryStatusBand,
   OverviewStats,
   PostEventInput,
   Priority,
   RejectedEvent,
+  RestockOrderSummary,
   Shipment,
   ShipmentEvent,
   ShipmentStatus,
@@ -117,6 +121,22 @@ interface BufferedPoint {
   recorded_at: string;
 }
 
+interface MockInventoryRow {
+  id: string;
+  location_id: string;
+  location_code: string;
+  location_name: string;
+  product_sku: string;
+  on_hand_cases: number;
+  reserved_cases: number;
+  daily_demand_cases: number;
+  demand_std_cases: number;
+  safety_stock_cases: number;
+  reorder_point_cases: number;
+  target_stock_cases: number;
+  lead_time_hours: number;
+}
+
 class MockControlTowerEngine {
   private shipments: Shipment[] = [];
   private events: ShipmentEvent[] = [];
@@ -140,6 +160,8 @@ class MockControlTowerEngine {
   private tickInterval: ReturnType<typeof setInterval> | null = null;
   private telemetryPointCount = 148;
   private replayedPointCount = 6;
+  private inventory: MockInventoryRow[] = [];
+  private restockOrders: RestockOrderSummary[] = [];
 
   constructor() {
     this.seedInitialState();
@@ -427,9 +449,47 @@ class MockControlTowerEngine {
       type: "sim.status",
       timestamp: this.simStatus.sim_now,
       title: "Control Tower Online",
-      detail: "12 seeded shipments active across 9 Dunder Mifflin hubs (SIMULATED)",
+      detail: "12 seeded shipments active across 9 Bengaluru & Karnataka hubs (SIMULATED)",
       severity: "info",
     });
+
+    const invSeeds: [string, string, number, number, number, number, number, number, number, number][] = [
+      ["BLR", "COPY-20LB", 190, 10, 90, 12, 110, 245, 600, 36],
+      ["BLR", "CARDSTOCK-80LB", 120, 10, 45, 7, 60, 130, 350, 36],
+      ["BLR", "GLOSSY-BROCHURE", 340, 20, 40, 6, 50, 110, 450, 36],
+      ["BLR", "LEGAL-85X14", 280, 10, 30, 5, 45, 90, 350, 36],
+      ["BLR", "RECYCLED-100", 0, 0, 35, 6, 50, 105, 300, 36],
+      ["MYS", "COPY-20LB", 38, 8, 28, 5.5, 25, 65, 200, 18],
+      ["MYS", "CARDSTOCK-80LB", 74, 4, 12, 2.5, 15, 35, 120, 18],
+      ["ECP", "COPY-20LB", 52, 12, 34, 6, 28, 70, 240, 12],
+      ["ECP", "GLOSSY-BROCHURE", 14, 4, 18, 3.5, 18, 40, 140, 12],
+      ["WFD", "RECYCLED-100", 110, 10, 24, 4, 22, 55, 180, 12],
+      ["WFD", "COPY-20LB", 145, 15, 30, 5, 25, 65, 220, 12],
+      ["TUM", "CARDSTOCK-80LB", 22, 6, 16, 3, 16, 40, 130, 20],
+      ["HSN", "GLOSSY-BROCHURE", 19, 3, 15, 3, 15, 38, 120, 24],
+      ["MNG", "LEGAL-85X14", 68, 8, 14, 2.5, 18, 45, 140, 30],
+      ["HOS", "COPY-20LB", 92, 10, 22, 4, 20, 50, 170, 16],
+      ["YHK", "CARDSTOCK-80LB", 0, 0, 14, 3, 14, 34, 110, 12],
+    ];
+    this.inventory = invSeeds.map(([code, sku, onHand, reserved, demand, std, safety, rop, target, leadH], i) => {
+      const loc = HUB_LOCATIONS.find((h) => h.code === code)!;
+      return {
+        id: `inv-${i + 1}`,
+        location_id: loc.id,
+        location_code: loc.code,
+        location_name: loc.name,
+        product_sku: sku,
+        on_hand_cases: onHand,
+        reserved_cases: reserved,
+        daily_demand_cases: demand,
+        demand_std_cases: std,
+        safety_stock_cases: safety,
+        reorder_point_cases: rop,
+        target_stock_cases: target,
+        lead_time_hours: leadH,
+      };
+    });
+    this.restockOrders = [];
   }
 
   private appendEventInternal(
@@ -1424,6 +1484,248 @@ class MockControlTowerEngine {
 
   getTicker(): TickerItem[] {
     return [...this.ticker];
+  }
+
+  private projectInventoryRow(row: MockInventoryRow): InventoryProjection {
+    const available = Math.max(0, row.on_hand_cases - row.reserved_cases);
+    const dailyDemand = Math.max(0.5, row.daily_demand_cases);
+    const leadDays = row.lead_time_hours / 24;
+    const calcSafety = Math.ceil(1.65 * row.demand_std_cases * Math.sqrt(leadDays));
+    const safetyStock = Math.max(row.safety_stock_cases, calcSafety);
+    const rop = Math.max(row.reorder_point_cases, Math.ceil(dailyDemand * leadDays + safetyStock));
+    const daysOfSupply = Number((available / dailyDemand).toFixed(2));
+    const hoursToStockout = Number((daysOfSupply * 24).toFixed(1));
+
+    const inbound = this.shipments.filter(
+      (s) =>
+        s.destination_id === row.location_id &&
+        s.product_sku === row.product_sku &&
+        s.current_status !== "DELIVERED" &&
+        s.current_status !== "CANCELLED"
+    );
+    const inboundCases = inbound.reduce((sum, s) => sum + s.quantity_cases, 0);
+    const delayedShips = inbound.filter(
+      (s) => s.display_status === "DELAYED" || s.display_status === "SIGNAL_LOST" || s.current_status === "EXCEPTION"
+    );
+    const healthyInbound = inbound
+      .filter((s) => !delayedShips.includes(s))
+      .reduce((sum, s) => sum + s.quantity_cases, 0);
+
+    let earliestEtaHours: number | null = null;
+    for (const s of inbound) {
+      const remKm = Math.max(0, s.planned_distance_km - s.route_progress_km);
+      const effSpeed = Math.max(s.speed_kmh ?? 50, 12);
+      const eta = remKm / effSpeed + (s.current_status === "EXCEPTION" ? 1.5 : 0);
+      if (earliestEtaHours === null || eta < earliestEtaHours) earliestEtaHours = eta;
+    }
+
+    const missedWindow = Boolean(
+      (earliestEtaHours !== null && hoursToStockout < earliestEtaHours) ||
+        (inboundCases === 0 && hoursToStockout <= row.lead_time_hours)
+    );
+
+    const arrivalDay = earliestEtaHours !== null ? Math.ceil(earliestEtaHours / 24) : null;
+    const projection7d = [];
+    let curMid = available;
+    let curLow = available;
+    let curHigh = available;
+    let stockoutDay: number | null = available === 0 ? 0 : null;
+
+    for (let d = 0; d <= 7; d++) {
+      const arriving = arrivalDay !== null && d === Math.max(1, arrivalDay) ? inboundCases : 0;
+      if (d > 0) {
+        curMid = Math.max(0, curMid - dailyDemand + arriving);
+        curLow = Math.max(0, curLow - (dailyDemand + row.demand_std_cases) + arriving);
+        curHigh = Math.max(0, curHigh - Math.max(0.5, dailyDemand - row.demand_std_cases) + arriving);
+      }
+      if (stockoutDay === null && curMid <= 0) stockoutDay = d;
+      projection7d.push({
+        day: d,
+        label: `D+${d}`,
+        projected_cases: Math.round(curMid),
+        low_band: Math.round(curLow),
+        high_band: Math.round(curHigh),
+        inbound_arriving: arriving,
+      });
+    }
+
+    let riskPct: number;
+    if (available === 0) {
+      riskPct = 100;
+    } else {
+      const slackDays = daysOfSupply - leadDays + (healthyInbound / dailyDemand) * 0.5;
+      riskPct = Math.round(100 / (1 + Math.exp(Math.max(-20, Math.min(20, slackDays * 1.4)))));
+      if (delayedShips.length > 0) riskPct = Math.min(99, riskPct + 22);
+      if (missedWindow) riskPct = Math.max(riskPct, 82);
+    }
+    riskPct = Math.max(2, Math.min(100, riskPct));
+
+    let statusBand: InventoryStatusBand = "HEALTHY";
+    if (available === 0) statusBand = "OUT_OF_STOCK";
+    else if (riskPct >= 75 || hoursToStockout <= row.lead_time_hours) statusBand = "CRITICAL";
+    else if (available <= rop || delayedShips.length > 0) statusBand = "LOW_STOCK";
+
+    const netPos = available + healthyInbound;
+    const rawNeeded = statusBand === "HEALTHY" && netPos > rop ? 0 : Math.max(0, row.target_stock_cases - netPos);
+    const recommendedCases = rawNeeded > 0 ? Math.ceil(rawNeeded / 10) * 10 : 0;
+    const recommendedPriority: Priority =
+      statusBand === "OUT_OF_STOCK" || statusBand === "CRITICAL"
+        ? "CRITICAL"
+        : statusBand === "LOW_STOCK"
+        ? "RUSH"
+        : "STANDARD";
+
+    const srcCode = row.location_code === "BLR" ? "SUPPLIER" : "BLR";
+    const srcHub = HUB_LOCATIONS.find((h) => h.code === "BLR")!;
+    const destHub = HUB_LOCATIONS.find((h) => h.id === row.location_id)!;
+    const route = row.location_code !== "BLR" ? buildRouteForHubs(srcHub, destHub) : null;
+    const unitWeight = SKU_CATALOG.find((s) => s.code === row.product_sku)?.case_weight_kg ?? 10;
+    const estCo2 =
+      recommendedCases > 0
+        ? Number(((recommendedCases * unitWeight) / 1000 * (route?.distance_km ?? 35) * EF_ROAD_KG_PER_TKM).toFixed(2))
+        : 0;
+
+    let rationale: string;
+    if (recommendedCases > 0) {
+      const headline =
+        available === 0
+          ? `${row.product_sku} is completely out of stock at ${row.location_name}.`
+          : `${row.product_sku} at ${row.location_name} will run out in ${daysOfSupply.toFixed(1)} days (${available} cases left at ~${Math.round(dailyDemand)}/day).`;
+      const delayNote =
+        delayedShips.length > 0
+          ? ` Incoming truck ${delayedShips[0].tracking_code} is currently delayed.`
+          : inboundCases > 0
+          ? ` ${inboundCases} cases are already on the way.`
+          : ` Restocking takes ~${leadDays.toFixed(1)} days to arrive.`;
+      rationale = `${headline}${delayNote} Order ${recommendedCases} cases to stay stocked.`;
+    } else {
+      rationale = `Healthy buffer: ${available} cases on hand (~${daysOfSupply.toFixed(1)} days of supply at ${Math.round(dailyDemand)}/day).`;
+    }
+
+    return {
+      id: row.id,
+      location_id: row.location_id,
+      location_code: row.location_code,
+      location_name: row.location_name,
+      product_sku: row.product_sku,
+      on_hand_cases: row.on_hand_cases,
+      reserved_cases: row.reserved_cases,
+      available_cases: available,
+      daily_demand_cases: row.daily_demand_cases,
+      demand_std_cases: row.demand_std_cases,
+      safety_stock_cases: safetyStock,
+      reorder_point_cases: rop,
+      target_stock_cases: row.target_stock_cases,
+      lead_time_hours: row.lead_time_hours,
+      days_of_supply: daysOfSupply,
+      hours_to_stockout: hoursToStockout,
+      predicted_stockout_day: stockoutDay,
+      stockout_risk_pct: riskPct,
+      status_band: statusBand,
+      inbound_cases: inboundCases,
+      inbound_delayed_cases: delayedShips.reduce((s, x) => s + x.quantity_cases, 0),
+      effective_eta_hours: earliestEtaHours !== null ? Number(earliestEtaHours.toFixed(1)) : null,
+      missed_window: missedWindow,
+      recommended_cases: recommendedCases,
+      recommended_priority: recommendedPriority,
+      source_location_id: row.location_code === "BLR" ? row.location_id : srcHub.id,
+      source_location_code: srcCode,
+      est_restock_co2e_kg: estCo2,
+      rationale,
+      projection_7d: projection7d,
+    };
+  }
+
+  getInventory(filters?: { location_code?: string; sku?: string; status_band?: string }): InventoryProjection[] {
+    return this.inventory
+      .filter((r) => {
+        if (filters?.location_code && r.location_code !== filters.location_code) return false;
+        if (filters?.sku && r.product_sku !== filters.sku) return false;
+        return true;
+      })
+      .map((r) => this.projectInventoryRow(r))
+      .filter((p) => (!filters?.status_band ? true : p.status_band === filters.status_band))
+      .sort((a, b) => b.stockout_risk_pct - a.stockout_risk_pct || a.days_of_supply - b.days_of_supply);
+  }
+
+  getInventoryForecast(): InventoryForecastSummary {
+    const items = this.getInventory();
+    const totalDaily = items.reduce((s, i) => s + i.daily_demand_cases, 0);
+    const demandSeries = Array.from({ length: 7 }, (_, idx) => {
+      const d = idx + 1;
+      const forecast = Math.round(totalDaily * (1 + 0.06 * Math.sin(d * 0.9)));
+      const actual = d <= 4 ? Math.round(totalDaily * (0.94 + 0.05 * Math.cos(d))) : null;
+      return { label: `D+${d}`, actual, forecast };
+    });
+
+    return {
+      total_sku_nodes: items.length,
+      counts: {
+        healthy: items.filter((i) => i.status_band === "HEALTHY").length,
+        low_stock: items.filter((i) => i.status_band === "LOW_STOCK").length,
+        critical: items.filter((i) => i.status_band === "CRITICAL").length,
+        out_of_stock: items.filter((i) => i.status_band === "OUT_OF_STOCK").length,
+      },
+      total_on_hand_cases: items.reduce((s, i) => s + i.on_hand_cases, 0),
+      total_recommended_cases: items.reduce((s, i) => s + i.recommended_cases, 0),
+      demand_series: demandSeries,
+      top_recommendations: items.filter((i) => i.recommended_cases > 0).slice(0, 6),
+      recent_restock_orders: [...this.restockOrders],
+    };
+  }
+
+  consumeStock(locationId: string, sku: string, cases: number): InventoryProjection {
+    const row = this.inventory.find((r) => r.location_id === locationId && r.product_sku === sku);
+    if (!row) throw new Error("Inventory record not found");
+    row.on_hand_cases = Math.max(0, row.on_hand_cases - cases);
+    const proj = this.projectInventoryRow(row);
+    this.pushTicker({
+      type: "alert.created",
+      timestamp: this.simStatus.sim_now,
+      title: `Stock consumed: ${row.location_code} ${sku}`,
+      detail: `-${cases} cases (${proj.available_cases} left · ${proj.status_band})`,
+      severity: proj.status_band === "CRITICAL" || proj.status_band === "OUT_OF_STOCK" ? "risk" : "watch",
+    });
+    this.emit();
+    return proj;
+  }
+
+  executeRestock(locationId: string, sku: string, cases: number, priority: Priority, actor: User) {
+    const dest = HUB_LOCATIONS.find((h) => h.id === locationId);
+    if (!dest) throw new Error("Destination hub not found");
+    const src = dest.code === "BLR" ? HUB_LOCATIONS.find((h) => h.code === "ECP")! : HUB_LOCATIONS.find((h) => h.code === "BLR")!;
+    const unitWeight = SKU_CATALOG.find((s) => s.code === sku)?.case_weight_kg ?? 10;
+    const ship = this.createShipment(
+      {
+        origin_id: src.id,
+        destination_id: dest.id,
+        product_sku: sku,
+        quantity_cases: cases,
+        weight_kg: Number((cases * unitWeight).toFixed(2)),
+        priority,
+        promised_in_hours: priority === "CRITICAL" ? 1.5 : 2.5,
+      },
+      actor
+    );
+    const order: RestockOrderSummary = {
+      id: `rst-${Date.now()}`,
+      location_code: dest.code,
+      source_code: src.code,
+      product_sku: sku,
+      recommended_cases: cases,
+      status: "DISPATCHED",
+      shipment_id: ship.id,
+      rationale: `CP2 Predictor dispatched ${cases} cases (${sku}) from ${src.code} → ${dest.code}`,
+      created_at: this.simStatus.sim_now,
+    };
+    this.restockOrders.unshift(order);
+    this.emit();
+    return {
+      restock_order_id: order.id,
+      shipment_id: ship.id,
+      tracking_code: ship.tracking_code,
+      status: order.status,
+    };
   }
 }
 

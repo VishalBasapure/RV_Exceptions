@@ -2,8 +2,11 @@ import type {
   AlertItem,
   CreateShipmentInput,
   IntegrityResult,
+  InventoryForecastSummary,
+  InventoryProjection,
   OverviewStats,
   PostEventInput,
+  Priority,
   RejectedEvent,
   Shipment,
   ShipmentEvent,
@@ -274,6 +277,43 @@ export const api = {
   async getStreamTicket(): Promise<string> {
     const res = await request<{ ticket: string }>("/stream/ticket", { method: "POST" });
     return res.ticket;
+  },
+
+  async getInventory(params?: { location_code?: string; sku?: string; status_band?: string }): Promise<InventoryProjection[]> {
+    if (IS_MOCK_MODE) return mockEngine.getInventory(params);
+    const qs = new URLSearchParams();
+    if (params?.location_code) qs.set("location_code", params.location_code);
+    if (params?.sku) qs.set("sku", params.sku);
+    if (params?.status_band) qs.set("status_band", params.status_band);
+    const q = qs.toString();
+    const res = await request<{ items: InventoryProjection[] }>(`/inventory${q ? `?${q}` : ""}`);
+    return res.items;
+  },
+
+  async getInventoryForecast(): Promise<InventoryForecastSummary> {
+    if (IS_MOCK_MODE) return mockEngine.getInventoryForecast();
+    return request<InventoryForecastSummary>("/inventory/forecast");
+  },
+
+  async consumeStock(locationId: string, productSku: string, cases: number): Promise<InventoryProjection> {
+    if (IS_MOCK_MODE) return mockEngine.consumeStock(locationId, productSku, cases);
+    return request<InventoryProjection>("/inventory/consume", {
+      method: "POST",
+      body: JSON.stringify({ location_id: locationId, product_sku: productSku, cases }),
+    });
+  },
+
+  async executeRestock(
+    locationId: string,
+    productSku: string,
+    cases: number,
+    priority: Priority = "RUSH"
+  ): Promise<{ restock_order_id: string; shipment_id: string; tracking_code: string; status: string }> {
+    if (IS_MOCK_MODE) return mockEngine.executeRestock(locationId, productSku, cases, priority, currentActor());
+    return request("/inventory/restock", {
+      method: "POST",
+      body: JSON.stringify({ location_id: locationId, product_sku: productSku, cases, priority }),
+    });
   },
 };
 
