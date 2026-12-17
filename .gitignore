@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# Node / Next.js
+node_modules/
+frontend/.next/
+frontend/out/
+npm-debug.log*
+
+# Env & secrets
+.env
+*.pem
+*firebase-adminsdk*.json
+service-account*.json
+
+# OS
+.DS_Store

@@ -1,0 +1,95 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+
+:root {
+  --bg: #0b1220;
+  --surface: #121a2b;
+  --surface-elevated: #172136;
+  --line: #24304a;
+  --text: #e8ecf4;
+  --muted: #8a97b0;
+  --paper: #f3ead7;
+  --healthy: #2dd4a7;
+  --watch: #f5b94a;
+  --risk: #f0595a;
+  --lost: #9b8cff;
+}
+
+@theme inline {
+  --font-sans: var(--font-ibm-plex-sans), system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  min-height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+.font-mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.badge-simulated {
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(245, 185, 74, 0.22),
+    rgba(245, 185, 74, 0.22) 6px,
+    rgba(18, 26, 43, 0.9) 6px,
+    rgba(18, 26, 43, 0.9) 12px
+  );
+  border: 1px solid rgba(245, 185, 74, 0.65);
+  color: #f5b94a;
+}
+
+.badge-device {
+  background-color: rgba(45, 212, 167, 0.18);
+  border: 1px solid rgba(45, 212, 167, 0.7);
+  color: #2dd4a7;
+}
+
+@keyframes pulseLost {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(155, 140, 255, 0.75);
+  }
+  50% {
+    box-shadow: 0 0 0 10px rgba(155, 140, 255, 0);
+  }
+}
+
+.pulse-lost {
+  animation: pulseLost 1.6s infinite;
+}
+
+.leaflet-container {
+  background: #0b1220;
+  font-family: var(--font-sans);
+}
+
+.leaflet-tile-pane {
+  filter: brightness(0.76) invert(1) contrast(1.08) hue-rotate(196deg) saturate(0.45);
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0b1220;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #24304a;
+  border-radius: 3px;
+}
