@@ -85,19 +85,25 @@ def _gemini_run(db: Session, user_text: str, history: list[dict[str, str]] | Non
     contents.append(types.Content(role="user", parts=[types.Part.from_text(text=user_text)]))
 
     trace: list[dict[str, Any]] = []
-    models = [settings.gemini_model]
-    if settings.gemini_fallback_model and settings.gemini_fallback_model != settings.gemini_model:
-        models.append(settings.gemini_fallback_model)
-    model = models[0]
+    candidates: list[str] = []
+    for m in (settings.gemini_model, settings.gemini_fallback_model, "gemini-2.5-flash-lite", "gemini-2.0-flash-lite"):
+        if m and m not in candidates:
+            candidates.append(m)
+    model_idx = 0
+    model = candidates[model_idx]
 
     for _step in range(max(1, settings.agent_max_steps)):
-        try:
-            resp = client.models.generate_content(model=model, contents=contents, config=config)
-        except Exception as exc:  # model not found -> try the alias once
-            if "NOT_FOUND" in str(exc) and model != models[-1]:
-                model = models[-1]
+        while True:
+            try:
                 resp = client.models.generate_content(model=model, contents=contents, config=config)
-            else:
+                break
+            except Exception as exc:
+                msg = str(exc)
+                retryable = any(code in msg for code in ("NOT_FOUND", "404", "RESOURCE_EXHAUSTED", "429", "UNAVAILABLE", "503"))
+                if retryable and model_idx + 1 < len(candidates):
+                    model_idx += 1
+                    model = candidates[model_idx]
+                    continue
                 raise
 
         calls = resp.function_calls or []
