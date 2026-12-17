@@ -213,18 +213,18 @@ class MockControlTowerEngine {
       lost?: boolean;
       exceptionType?: "BREAKDOWN" | "WEATHER" | "DELAY";
     }[] = [
-      { origin: "SCR", dest: "SYR", vehIdx: 0, sku: "COPY-20LB", cases: 140, priority: "RUSH", status: "IN_TRANSIT", progressFrac: 0.44, promisedOffsetMin: 85, speed: 74 },
-      { origin: "SCR", dest: "NYC", vehIdx: 1, sku: "CARDSTOCK-80LB", cases: 90, priority: "CRITICAL", status: "IN_TRANSIT", progressFrac: 0.62, promisedOffsetMin: 22, speed: 52 },
-      { origin: "SCR", dest: "STM", vehIdx: 2, sku: "GLOSSY-BROCHURE", cases: 120, priority: "RUSH", status: "IN_TRANSIT", progressFrac: 0.48, promisedOffsetMin: -18, speed: 34, lost: true },
-      { origin: "SCR", dest: "ALB", vehIdx: 3, sku: "COPY-20LB", cases: 200, priority: "STANDARD", status: "IN_TRANSIT", progressFrac: 0.31, promisedOffsetMin: 120, speed: 82 },
-      { origin: "SYR", dest: "ROC", vehIdx: 4, sku: "LEGAL-85X14", cases: 80, priority: "STANDARD", status: "OUT_FOR_DELIVERY", progressFrac: 0.91, promisedOffsetMin: 35, speed: 48 },
-      { origin: "SYR", dest: "BUF", vehIdx: 5, sku: "RECYCLED-100", cases: 160, priority: "STANDARD", status: "IN_TRANSIT", progressFrac: 0.55, promisedOffsetMin: 95, speed: 79 },
-      { origin: "ALB", dest: "NSH", vehIdx: 6, sku: "COPY-20LB", cases: 110, priority: "RUSH", status: "EXCEPTION", progressFrac: 0.37, promisedOffsetMin: 15, speed: 0, exceptionType: "BREAKDOWN" },
-      { origin: "NYC", dest: "NSH", vehIdx: 7, sku: "GLOSSY-BROCHURE", cases: 95, priority: "STANDARD", status: "IN_TRANSIT", progressFrac: 0.25, promisedOffsetMin: 170, speed: 84 },
-      { origin: "SCR", dest: "UTI", vehIdx: 8, sku: "CARDSTOCK-80LB", cases: 75, priority: "STANDARD", status: "PACKED_AT_WAREHOUSE", progressFrac: 0, promisedOffsetMin: 180, speed: 0 },
-      { origin: "UTI", dest: "ALB", vehIdx: 9, sku: "COPY-20LB", cases: 65, priority: "STANDARD", status: "ORDER_PLACED", progressFrac: 0, promisedOffsetMin: 210, speed: 0 },
-      { origin: "ROC", dest: "BUF", vehIdx: 10, sku: "LEGAL-85X14", cases: 130, priority: "STANDARD", status: "DELIVERED", progressFrac: 1, promisedOffsetMin: -20, speed: 0 },
-      { origin: "STM", dest: "NYC", vehIdx: 11, sku: "RECYCLED-100", cases: 105, priority: "STANDARD", status: "DELIVERED", progressFrac: 1, promisedOffsetMin: 40, speed: 0 },
+      { origin: "BLR", dest: "MYS", vehIdx: 0, sku: "COPY-20LB", cases: 140, priority: "RUSH", status: "IN_TRANSIT", progressFrac: 0.44, promisedOffsetMin: 85, speed: 62 },
+      { origin: "BLR", dest: "TUM", vehIdx: 1, sku: "CARDSTOCK-80LB", cases: 90, priority: "CRITICAL", status: "IN_TRANSIT", progressFrac: 0.62, promisedOffsetMin: 22, speed: 48 },
+      { origin: "BLR", dest: "HSN", vehIdx: 2, sku: "GLOSSY-BROCHURE", cases: 120, priority: "RUSH", status: "IN_TRANSIT", progressFrac: 0.48, promisedOffsetMin: -18, speed: 34, lost: true },
+      { origin: "BLR", dest: "ECP", vehIdx: 3, sku: "COPY-20LB", cases: 200, priority: "STANDARD", status: "IN_TRANSIT", progressFrac: 0.31, promisedOffsetMin: 120, speed: 54 },
+      { origin: "HSN", dest: "MNG", vehIdx: 4, sku: "LEGAL-85X14", cases: 80, priority: "STANDARD", status: "OUT_FOR_DELIVERY", progressFrac: 0.91, promisedOffsetMin: 35, speed: 44 },
+      { origin: "BLR", dest: "WFD", vehIdx: 5, sku: "RECYCLED-100", cases: 160, priority: "STANDARD", status: "IN_TRANSIT", progressFrac: 0.55, promisedOffsetMin: 95, speed: 41 },
+      { origin: "TUM", dest: "HSN", vehIdx: 6, sku: "COPY-20LB", cases: 110, priority: "RUSH", status: "EXCEPTION", progressFrac: 0.37, promisedOffsetMin: 15, speed: 0, exceptionType: "BREAKDOWN" },
+      { origin: "ECP", dest: "HOS", vehIdx: 7, sku: "GLOSSY-BROCHURE", cases: 95, priority: "STANDARD", status: "IN_TRANSIT", progressFrac: 0.25, promisedOffsetMin: 170, speed: 58 },
+      { origin: "BLR", dest: "YHK", vehIdx: 8, sku: "CARDSTOCK-80LB", cases: 75, priority: "STANDARD", status: "PACKED_AT_WAREHOUSE", progressFrac: 0, promisedOffsetMin: 180, speed: 0 },
+      { origin: "YHK", dest: "WFD", vehIdx: 9, sku: "COPY-20LB", cases: 65, priority: "STANDARD", status: "ORDER_PLACED", progressFrac: 0, promisedOffsetMin: 210, speed: 0 },
+      { origin: "MYS", dest: "HSN", vehIdx: 10, sku: "LEGAL-85X14", cases: 130, priority: "STANDARD", status: "DELIVERED", progressFrac: 1, promisedOffsetMin: -20, speed: 0 },
+      { origin: "WFD", dest: "ECP", vehIdx: 11, sku: "RECYCLED-100", cases: 105, priority: "STANDARD", status: "DELIVERED", progressFrac: 1, promisedOffsetMin: 40, speed: 0 },
     ];
 
     const nowMs = new Date(this.simStatus.sim_now).getTime();
@@ -599,8 +599,8 @@ class MockControlTowerEngine {
       const parts: string[] = [];
       if (ship.signal_lost) parts.push(`Signal lost from ${ship.truck_code ?? "vehicle"}`);
       if (ship.current_status === "EXCEPTION") parts.push(`${ship.exception_type ?? "Incident"} open`);
-      if (clockMs < this.snowstormUntilMs && ship.corridor_label?.includes("I-81")) {
-        parts.push(`I-81 snowstorm slowing avg speed to ${Math.round(effSpeed)} km/h`);
+      if (clockMs < this.snowstormUntilMs && (ship.corridor_label?.includes("NH-275") || ship.corridor_label?.includes("NH-48"))) {
+        parts.push(`Highway slowdown lowering avg speed to ${Math.round(effSpeed)} km/h`);
       } else if (ship.sla_risk_pct >= 50) {
         parts.push(`Projected slack ${Math.round(slackMin)}m at ${Math.round(effSpeed)} km/h`);
       }
@@ -686,7 +686,7 @@ class MockControlTowerEngine {
       const routePts = ship.route_points ?? [];
       if (routePts.length < 2) continue;
 
-      const stormSlow = nextMs <= this.snowstormUntilMs && ship.corridor_label?.includes("I-81") ? 0.4 : 1.0;
+      const stormSlow = nextMs <= this.snowstormUntilMs && (ship.corridor_label?.includes("NH-275") || ship.corridor_label?.includes("NH-48")) ? 0.4 : 1.0;
       const baseSpeed = 76;
       const speedKmh = Number((baseSpeed * stormSlow + (Math.random() * 4 - 2)).toFixed(1));
       const deltaKm = (speedKmh * deltaSimSec) / 3600;
@@ -1305,14 +1305,14 @@ class MockControlTowerEngine {
       if (!this.simStatus.active_scenarios.includes("i81_snowstorm")) {
         this.simStatus.active_scenarios.push("i81_snowstorm");
       }
-      this.shipments.filter((s) => s.corridor_label?.includes("I-81")).forEach((s) => {
+      this.shipments.filter((s) => s.corridor_label?.includes("NH-275") || s.corridor_label?.includes("NH-48")).forEach((s) => {
         s.speed_kmh = 28;
         this.recomputeHealth(s);
       });
       this.pushTicker({
         type: "sim.status",
         timestamp: this.simStatus.sim_now,
-        title: "Scenario: I-81 Snowstorm",
+        title: "Scenario: Highway Disruption (NH-275 / NH-48)",
         detail: "Corridor speeds reduced to 40% for 90 sim-min",
         severity: "watch",
       });
@@ -1336,8 +1336,8 @@ class MockControlTowerEngine {
     } else if (name === "rush_reorder") {
       this.createShipment(
         {
-          origin_id: "hub-scr",
-          destination_id: "hub-nyc",
+          origin_id: "hub-blr",
+          destination_id: "hub-ecp",
           product_sku: "COPY-20LB",
           quantity_cases: 180,
           weight_kg: 1656,
@@ -1401,11 +1401,11 @@ class MockControlTowerEngine {
       this.triggerScenario("rush_reorder", actor);
 
       const t1 = setTimeout(() => {
-        this.simStatus.judge_hud_step = "Step 2/5: I-81 Snowstorm active — SLA risk climbing";
+        this.simStatus.judge_hud_step = "Step 2/5: Corridor disruption active — SLA risk climbing";
         this.triggerScenario("i81_snowstorm", actor);
       }, 4000);
       const t2 = setTimeout(() => {
-        this.simStatus.judge_hud_step = "Step 3/5: Dead-zone triggered on TRK-01 — buffering GPS";
+        this.simStatus.judge_hud_step = "Step 3/5: Dead-zone triggered on KA-01-TRK-01 — buffering GPS";
         this.toggleVehicleSignal("veh-01", "lost");
       }, 9000);
       const t3 = setTimeout(() => {

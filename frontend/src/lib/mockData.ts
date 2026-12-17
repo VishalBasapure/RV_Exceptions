@@ -2,30 +2,30 @@ import type { BakedRoute, HubLocation, RoutePoint, User, Vehicle } from "@/types
 import { haversineKm } from "./interpolate";
 
 export const HUB_LOCATIONS: HubLocation[] = [
-  { id: "hub-scr", code: "SCR", name: "Scranton Warehouse", kind: "WAREHOUSE", lat: 41.409, lng: -75.6624 },
-  { id: "hub-nyc", code: "NYC", name: "New York City HQ", kind: "BRANCH", lat: 40.7128, lng: -74.006 },
-  { id: "hub-stm", code: "STM", name: "Stamford Branch", kind: "BRANCH", lat: 41.0534, lng: -73.5387 },
-  { id: "hub-uti", code: "UTI", name: "Utica Branch", kind: "BRANCH", lat: 43.1009, lng: -75.2327 },
-  { id: "hub-alb", code: "ALB", name: "Albany Hub", kind: "HUB", lat: 42.6526, lng: -73.7562 },
-  { id: "hub-syr", code: "SYR", name: "Syracuse Hub", kind: "HUB", lat: 43.0481, lng: -76.1474 },
-  { id: "hub-roc", code: "ROC", name: "Rochester Branch", kind: "BRANCH", lat: 43.1566, lng: -77.6088 },
-  { id: "hub-buf", code: "BUF", name: "Buffalo Branch", kind: "BRANCH", lat: 42.8864, lng: -78.8784 },
-  { id: "hub-nsh", code: "NSH", name: "Nashua Branch", kind: "BRANCH", lat: 42.7654, lng: -71.4676 },
+  { id: "hub-blr", code: "BLR", name: "Peenya Warehouse, Bengaluru", kind: "WAREHOUSE", lat: 13.0285, lng: 77.5197 },
+  { id: "hub-ecp", code: "ECP", name: "Electronic City Hub", kind: "HUB", lat: 12.8452, lng: 77.6602 },
+  { id: "hub-wfd", code: "WFD", name: "Whitefield Branch", kind: "BRANCH", lat: 12.9698, lng: 77.7499 },
+  { id: "hub-yhk", code: "YHK", name: "Yelahanka Hub", kind: "HUB", lat: 13.1007, lng: 77.5963 },
+  { id: "hub-mys", code: "MYS", name: "Mysuru Branch", kind: "BRANCH", lat: 12.2958, lng: 76.6394 },
+  { id: "hub-tum", code: "TUM", name: "Tumakuru Hub", kind: "HUB", lat: 13.3379, lng: 77.1173 },
+  { id: "hub-hsn", code: "HSN", name: "Hassan Branch", kind: "BRANCH", lat: 13.0068, lng: 76.1004 },
+  { id: "hub-mng", code: "MNG", name: "Mangaluru Branch", kind: "BRANCH", lat: 12.9141, lng: 74.856 },
+  { id: "hub-hos", code: "HOS", name: "Hosur Branch", kind: "BRANCH", lat: 12.7409, lng: 77.8253 },
 ];
 
 export const SEED_VEHICLES: Omit<Vehicle, "current_shipment_id" | "current_tracking_code">[] = [
-  { id: "veh-01", truck_code: "TRK-01", driver_name: "Darryl Philbin" },
-  { id: "veh-02", truck_code: "TRK-02", driver_name: "Lonny Collins" },
-  { id: "veh-03", truck_code: "TRK-03", driver_name: "Ravi Kumar" },
-  { id: "veh-04", truck_code: "TRK-04", driver_name: "Madge Madsen" },
-  { id: "veh-05", truck_code: "TRK-05", driver_name: "Roy Anderson" },
-  { id: "veh-06", truck_code: "TRK-06", driver_name: "Jerry DiCanio" },
-  { id: "veh-07", truck_code: "TRK-07", driver_name: "Nate Nickerson" },
-  { id: "veh-08", truck_code: "TRK-08", driver_name: "Hidetoshi Hasagawa" },
-  { id: "veh-09", truck_code: "TRK-09", driver_name: "Val Johnson" },
-  { id: "veh-10", truck_code: "TRK-10", driver_name: "Glenn Sterling" },
-  { id: "veh-11", truck_code: "TRK-11", driver_name: "Matt Vance" },
-  { id: "veh-12", truck_code: "TRK-12", driver_name: "Phillip Morris" },
+  { id: "veh-01", truck_code: "KA-01-TRK-01", driver_name: "Darryl Philbin" },
+  { id: "veh-02", truck_code: "KA-01-TRK-02", driver_name: "Lonny Collins" },
+  { id: "veh-03", truck_code: "KA-02-TRK-03", driver_name: "Ravi Kumar" },
+  { id: "veh-04", truck_code: "KA-02-TRK-04", driver_name: "Madge Madsen" },
+  { id: "veh-05", truck_code: "KA-03-TRK-05", driver_name: "Arjun Gowda" },
+  { id: "veh-06", truck_code: "KA-03-TRK-06", driver_name: "Jerry DiCanio" },
+  { id: "veh-07", truck_code: "KA-04-TRK-07", driver_name: "Nate Nickerson" },
+  { id: "veh-08", truck_code: "KA-04-TRK-08", driver_name: "Karthik Nair" },
+  { id: "veh-09", truck_code: "KA-05-TRK-09", driver_name: "Val Johnson" },
+  { id: "veh-10", truck_code: "KA-05-TRK-10", driver_name: "Deepak Shetty" },
+  { id: "veh-11", truck_code: "KA-09-TRK-11", driver_name: "Matt Vance" },
+  { id: "veh-12", truck_code: "KA-19-TRK-12", driver_name: "Suresh Rao" },
 ];
 
 export const SKU_CATALOG = [
@@ -43,90 +43,86 @@ export const DEMO_USERS: (User & { password: string })[] = [
 ];
 
 const CORRIDOR_WAYPOINTS: Record<string, { label: string; coords: [number, number][] }> = {
-  "SCR->SYR": {
-    label: "I-81 N",
+  "BLR->MYS": {
+    label: "NH-275",
     coords: [
-      [41.409, -75.6624],
-      [41.815, -75.735],
-      [42.0987, -75.918],
-      [42.6012, -76.1805],
-      [43.0481, -76.1474],
+      [13.0285, 77.5197],
+      [12.912, 77.456],
+      [12.721, 77.281],
+      [12.522, 76.895],
+      [12.2958, 76.6394],
     ],
   },
-  "SCR->NYC": {
-    label: "I-380 S / I-80 E",
+  "BLR->TUM": {
+    label: "NH-48 N",
     coords: [
-      [41.409, -75.6624],
-      [41.15, -75.34],
-      [40.992, -74.98],
-      [40.885, -74.47],
-      [40.7128, -74.006],
+      [13.0285, 77.5197],
+      [13.103, 77.392],
+      [13.218, 77.235],
+      [13.3379, 77.1173],
     ],
   },
-  "SCR->STM": {
-    label: "I-84 E / I-684 S",
+  "BLR->ECP": {
+    label: "NICE Ring Rd / NH-44",
     coords: [
-      [41.409, -75.6624],
-      [41.36, -74.69],
-      [41.503, -74.01],
-      [41.39, -73.45],
-      [41.0534, -73.5387],
+      [13.0285, 77.5197],
+      [12.931, 77.516],
+      [12.868, 77.589],
+      [12.8452, 77.6602],
     ],
   },
-  "SCR->UTI": {
-    label: "I-81 N / NY-12 N",
+  "BLR->WFD": {
+    label: "ORR East",
     coords: [
-      [41.409, -75.6624],
-      [42.0987, -75.918],
-      [42.53, -75.52],
-      [43.1009, -75.2327],
+      [13.0285, 77.5197],
+      [13.035, 77.592],
+      [13.005, 77.678],
+      [12.9698, 77.7499],
     ],
   },
-  "SCR->ALB": {
-    label: "I-88 E",
+  "BLR->YHK": {
+    label: "NH-44 N / ORR",
     coords: [
-      [41.409, -75.6624],
-      [42.0987, -75.918],
-      [42.45, -75.06],
-      [42.81, -73.94],
-      [42.6526, -73.7562],
+      [13.0285, 77.5197],
+      [13.048, 77.558],
+      [13.1007, 77.5963],
     ],
   },
-  "SYR->ROC": {
-    label: "I-90 W",
+  "BLR->HSN": {
+    label: "NH-75 W",
     coords: [
-      [43.0481, -76.1474],
-      [43.04, -76.82],
-      [43.1566, -77.6088],
+      [13.0285, 77.5197],
+      [13.068, 77.384],
+      [13.041, 76.89],
+      [12.985, 76.48],
+      [13.0068, 76.1004],
     ],
   },
-  "SYR->BUF": {
-    label: "I-90 W",
+  "HSN->MNG": {
+    label: "NH-75 Shiradi",
     coords: [
-      [43.0481, -76.1474],
-      [43.04, -76.82],
-      [43.05, -77.62],
-      [42.99, -78.18],
-      [42.8864, -78.8784],
+      [13.0068, 76.1004],
+      [12.942, 75.785],
+      [12.869, 75.402],
+      [12.894, 75.11],
+      [12.9141, 74.856],
     ],
   },
-  "ALB->NSH": {
-    label: "I-90 E / I-495 N",
+  "ECP->HOS": {
+    label: "NH-44 S",
     coords: [
-      [42.6526, -73.7562],
-      [42.45, -73.24],
-      [42.26, -71.8],
-      [42.7654, -71.4676],
+      [12.8452, 77.6602],
+      [12.796, 77.734],
+      [12.7409, 77.8253],
     ],
   },
-  "NYC->NSH": {
-    label: "I-95 N / I-495 N",
+  "TUM->HSN": {
+    label: "NH-75 / SH-21",
     coords: [
-      [40.7128, -74.006],
-      [41.0534, -73.5387],
-      [41.31, -72.92],
-      [42.15, -71.8],
-      [42.7654, -71.4676],
+      [13.3379, 77.1173],
+      [13.21, 76.76],
+      [13.09, 76.41],
+      [13.0068, 76.1004],
     ],
   },
 };
@@ -178,8 +174,8 @@ export function buildRouteForHubs(origin: HubLocation, dest: HubLocation): Baked
       points: pts,
     };
   }
-  const midLat = (origin.lat + dest.lat) / 2 + 0.08;
-  const midLng = (origin.lng + dest.lng) / 2 - 0.08;
+  const midLat = (origin.lat + dest.lat) / 2 + 0.04;
+  const midLng = (origin.lng + dest.lng) / 2 - 0.04;
   const pts = interpolatePoints([
     [origin.lat, origin.lng],
     [midLat, midLng],
@@ -187,7 +183,7 @@ export function buildRouteForHubs(origin: HubLocation, dest: HubLocation): Baked
   ]);
   return {
     key: directKey,
-    corridor_label: "Regional Corridor",
+    corridor_label: "Karnataka Corridor",
     distance_km: pts[pts.length - 1].cum_km,
     points: pts,
   };

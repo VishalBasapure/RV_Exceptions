@@ -18,20 +18,20 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: `0
 
 ### Planned (tick off, then move to Added)
 **Tier 0 (must)**
-- [ ] [P0] Repo scaffold, docker-compose (db, backend, frontend), `.env.example` (AUTH_MODE, Firebase project id, API keys)
-- [ ] [P0] Alembic 0001: users, locations, suppliers, vehicles, shipments, shipment_events, telemetry_points, rejected_events, alerts + indexes + immutability trigger
-- [ ] [P0] Seed: 9 hubs, ~12 vehicles/drivers, local demo users
-- [ ] [P0] `scripts/bake_routes.py` + committed `routes.json` (waypoint fallback)
-- [ ] [P1] State machine (PLAN 9.2) and derived display status
-- [ ] [P1] Hash chain + integrity verification + `rebuild_projection`
-- [ ] [P1] Event ingest: transaction, row lock, idempotency, late events, rejections
-- [ ] [P1] Telemetry ingest: dedupe, batch, replay flag, heading, snap-to-route, milestone events
-- [ ] [P1] Simulation clock (`clock_for(source)`)
-- [ ] [P1] Tests: concurrency, duplicates, invalid transitions, late/replayed data, tamper detection
-- [ ] [P2] Firebase ID-token verification + role claims + `AUTH_MODE=local` fallback + RBAC
-- [ ] [P2] REST: shipments (with filters), events, telemetry ingest, integrity, vehicles, alerts
-- [ ] [P3] Broker with telemetry coalescing + `/stream/ticket` + SSE `/stream` + heartbeat + `/ping`
-- [ ] [P3] Stats: overview KPIs
+- [x] [P0] Repo scaffold, docker-compose (db, backend, frontend), `.env.example` (AUTH_MODE, Firebase project id, API keys)
+- [x] [P0] Alembic 0001: users, locations, suppliers, vehicles, shipments, shipment_events, telemetry_points, rejected_events, alerts + indexes + immutability trigger
+- [x] [P0] Seed: 9 hubs, ~12 vehicles/drivers, local demo users
+- [x] [P0] `scripts/bake_routes.py` + committed `routes.json` (waypoint fallback)
+- [x] [P1] State machine (PLAN 9.2) and derived display status
+- [x] [P1] Hash chain + integrity verification + `rebuild_projection`
+- [x] [P1] Event ingest: transaction, row lock, idempotency, late events, rejections
+- [x] [P1] Telemetry ingest: dedupe, batch, replay flag, heading, snap-to-route, milestone events
+- [x] [P1] Simulation clock (`clock_for(source)`)
+- [ ] [P1] Tests: concurrency, duplicates, invalid transitions, late/replayed data, tamper detection (9 unit/API tests pass on SQLite; Postgres concurrency/trigger test pending Docker/PG16)
+- [x] [P2] Firebase ID-token verification + role claims + `AUTH_MODE=local` fallback + RBAC
+- [x] [P2] REST: shipments (with filters), events, telemetry ingest, integrity, vehicles, alerts
+- [x] [P3] Broker with telemetry coalescing + `/stream/ticket` + SSE `/stream` + heartbeat + `/ping`
+- [x] [P3] Stats: overview KPIs
 - [ ] [P4] Simulator: persisted `sim_state`, clock controls (play/pause/step/1x-2x-5x/reset), tick loop, seed shipments, `fake_device.py`
 - [x] [P5] Control tower UI: map with moving trucks and trails, ticker, shipments board + filters, detail + audit timeline, dispatch modal, alerts, ops
 - [x] [P5] Firebase login in the frontend; connection pill; empty/loading/error states; SIMULATED badges
@@ -56,6 +56,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: `0
 
 ### Added
 - [P5/P6] Built Next.js App Router frontend in `frontend/` (`overview`, `shipments`, `shipments/[id]`, `alerts`, `ops`, `sustainability`, `login`, `driver`) with dark ops theme, Leaflet corridor map (`ssr: false`), covered/remaining trails, heading-rotated truck markers, live ticker, audit replay scrubber, deterministic "Why at risk / recommended action" card, QR driver handoff, and dual-mode API + interactive in-browser mock simulation engine (`NEXT_PUBLIC_MOCK_MODE=true`).
+- [P0/P1/P2/P3] Implemented `docker-compose.yml`, `.env.example`, `Makefile`, `config/*.yaml`, `scripts/bake_routes.py` (`backend/app/data/routes.json` with 72 routes), `alembic/versions/0001_initial.py` (PostgreSQL 16 DDL + immutability trigger), `seed.py`, domain services (`state_machine.py`, `hashchain.py`, `clock.py`, `geo.py`, `routes.py`, `carbon.py`, `sla_risk.py`, `health.py`, `broker.py`, `ingest_events.py`, `ingest_telemetry.py`), auth (`auth_local.py`, `auth_firebase.py`, `security.py`, `scripts/set_role.py`), and FastAPI REST + SSE routers (`/api/*`).
 
 ### Changed
 - Started with the Next.js frontend (`frontend/`) ahead of backend P0–P4 against the Section 12 API contract per user request.

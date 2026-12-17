@@ -27,7 +27,7 @@ export function positionAlongRoute(
   points: RoutePoint[],
   progressKm: number
 ): { lat: number; lng: number; heading_deg: number } {
-  if (points.length === 0) return { lat: 41.409, lng: -75.6624, heading_deg: 0 };
+  if (points.length === 0) return { lat: 12.9716, lng: 77.5946, heading_deg: 0 };
   if (points.length === 1 || progressKm <= 0) {
     const next = points[1] ?? points[0];
     return {
