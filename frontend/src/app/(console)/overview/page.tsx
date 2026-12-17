@@ -55,12 +55,12 @@ export default function OverviewPage() {
 
   if (isError) {
     return (
-      <div className="rounded-lg border border-[#F0595A]/50 bg-[#121A2B] p-6 text-xs">
-        <div className="font-semibold text-[#F0595A]">Failed to load overview telemetry</div>
+      <div className="rounded-lg border border-[#DF8686]/50 bg-[#172033] p-6 text-xs">
+        <div className="font-semibold text-[#DF8686]">Failed to load overview telemetry</div>
         <button
           type="button"
           onClick={() => refetch()}
-          className="mt-3 rounded border border-[#24304A] bg-[#0B1220] px-3 py-1.5 text-[#E8ECF4] hover:border-[#F3EAD7]"
+          className="mt-3 rounded border border-[#283548] bg-[#0F172A] px-3 py-1.5 text-[#F1F5F9] hover:border-[#E6DCC6]"
         >
           Retry
         </button>
@@ -72,16 +72,16 @@ export default function OverviewPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 className="text-base font-semibold text-[#F3EAD7]">Fleet Overview</h1>
-          <p className="text-xs text-[#8A97B0]">Real-time telemetry & two-stream audit visibility across 9 hubs</p>
+          <h1 className="text-base font-semibold text-[#E6DCC6]">Fleet Overview</h1>
+          <p className="text-xs text-[#94A3B8]">Shipment visibility & audit status across 9 Bengaluru & Karnataka hubs</p>
         </div>
 
-        <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-[#24304A] bg-[#121A2B] px-3 py-1.5 text-xs text-[#E8ECF4]">
+        <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-[#283548] bg-[#172033] px-3 py-1.5 text-xs text-[#F1F5F9]">
           <input
             type="checkbox"
             checked={includeSimulated}
             onChange={(e) => setIncludeSimulated(e.target.checked)}
-            className="accent-[#F5B94A]"
+            className="accent-[#D8B467]"
           />
           <span>Include SIMULATED shipments</span>
         </label>
@@ -90,7 +90,7 @@ export default function OverviewPage() {
       {statsLoading || !stats ? (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="h-24 animate-pulse rounded-lg border border-[#24304A] bg-[#121A2B]" />
+            <div key={i} className="h-24 animate-pulse rounded-lg border border-[#283548] bg-[#172033]" />
           ))}
         </div>
       ) : (
@@ -99,7 +99,7 @@ export default function OverviewPage() {
             label="Total"
             value={stats.total}
             sublabel="Active + completed"
-            icon={<Package className="h-4 w-4 text-[#8A97B0]" />}
+            icon={<Package className="h-4 w-4 text-[#94A3B8]" />}
             onClick={() => router.push("/shipments")}
           />
           <KpiCard
@@ -107,7 +107,7 @@ export default function OverviewPage() {
             value={stats.in_transit}
             accent="healthy"
             sublabel="On corridor now"
-            icon={<Truck className="h-4 w-4 text-[#2DD4A7]" />}
+            icon={<Truck className="h-4 w-4 text-[#7BC4A3]" />}
             onClick={() => router.push("/shipments?status=IN_TRANSIT")}
           />
           <KpiCard
@@ -115,7 +115,7 @@ export default function OverviewPage() {
             value={stats.delivered}
             accent="healthy"
             sublabel="Confirmed receipt"
-            icon={<CheckCircle2 className="h-4 w-4 text-[#2DD4A7]" />}
+            icon={<CheckCircle2 className="h-4 w-4 text-[#7BC4A3]" />}
             onClick={() => router.push("/shipments?status=DELIVERED")}
           />
           <KpiCard
@@ -123,7 +123,7 @@ export default function OverviewPage() {
             value={stats.delayed}
             accent={stats.delayed > 0 ? "risk" : "default"}
             sublabel="Derived past ETA"
-            icon={<Clock className="h-4 w-4 text-[#F0595A]" />}
+            icon={<Clock className="h-4 w-4 text-[#DF8686]" />}
             onClick={() => router.push("/shipments?display_status=DELAYED")}
           />
           <KpiCard
@@ -131,7 +131,7 @@ export default function OverviewPage() {
             value={stats.needs_attention}
             accent={stats.needs_attention > 0 ? "lost" : "default"}
             sublabel="Lost / At Risk / Exc"
-            icon={<AlertTriangle className="h-4 w-4 text-[#9B8CFF]" />}
+            icon={<AlertTriangle className="h-4 w-4 text-[#A7AFDB]" />}
             onClick={() => router.push("/alerts")}
           />
           <KpiCard
@@ -153,24 +153,24 @@ export default function OverviewPage() {
           />
 
           {selectedShipment ? (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#24304A] bg-[#121A2B] px-4 py-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#283548] bg-[#172033] px-4 py-3 text-xs">
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono-num font-bold text-[#F3EAD7]">{selectedShipment.tracking_code}</span>
+                  <span className="font-mono-num font-bold text-[#E6DCC6]">{selectedShipment.tracking_code}</span>
                   <span style={{ color: statusColor(selectedShipment.display_status) }} className="font-semibold">
                     ● {selectedShipment.display_status}
                   </span>
                   <HealthPill score={selectedShipment.health_score} band={selectedShipment.health_band} />
                   <SourceBadge source={selectedShipment.data_source} />
                 </div>
-                <div className="text-[#8A97B0]">
+                <div className="text-[#94A3B8]">
                   {selectedShipment.origin_code} → {selectedShipment.destination_code} ({selectedShipment.corridor_label}) ·{" "}
                   {selectedShipment.truck_code} ({selectedShipment.driver_name}) ·{" "}
-                  <span className="font-mono-num text-[#E8ECF4]">{selectedShipment.speed_kmh ?? 0} km/h</span> ·{" "}
+                  <span className="font-mono-num text-[#F1F5F9]">{selectedShipment.speed_kmh ?? 0} km/h</span> ·{" "}
                   <span className="font-mono-num">{formatRelativeMinutes(selectedShipment.promised_at, clockNow)}</span>
                 </div>
                 {selectedShipment.why_late_summary ? (
-                  <div className="text-[11px] text-[#F5B94A]">
+                  <div className="text-[11px] text-[#D8B467]">
                     Why at risk: {selectedShipment.why_late_summary}
                   </div>
                 ) : null}
@@ -178,7 +178,7 @@ export default function OverviewPage() {
 
               <Link
                 href={`/shipments/${selectedShipment.id}`}
-                className="inline-flex items-center gap-1 rounded border border-[#24304A] bg-[#172136] px-3 py-1.5 font-medium text-[#F3EAD7] hover:border-[#F3EAD7]"
+                className="inline-flex items-center gap-1 rounded border border-[#283548] bg-[#1E293B] px-3 py-1.5 font-medium text-[#E6DCC6] hover:border-[#E6DCC6]"
               >
                 Open Detail <ArrowRight className="h-3.5 w-3.5" />
               </Link>
@@ -191,31 +191,31 @@ export default function OverviewPage() {
         </div>
       </div>
 
-      <section className="rounded-lg border border-[#24304A] bg-[#121A2B]">
-        <div className="flex items-center justify-between border-b border-[#24304A] px-4 py-2.5">
+      <section className="rounded-lg border border-[#283548] bg-[#172033]">
+        <div className="flex items-center justify-between border-b border-[#283548] px-4 py-2.5">
           <div className="flex items-center gap-2">
-            <Radio className="h-4 w-4 text-[#9B8CFF]" />
-            <h2 className="text-xs font-semibold tracking-wider text-[#F3EAD7] uppercase">
-              Needs Attention & Signal Lost Strip ({needsAttention.length})
+            <Radio className="h-4 w-4 text-[#94A3B8]" />
+            <h2 className="text-xs font-semibold tracking-wider text-[#F1F5F9] uppercase">
+              Needs Attention ({needsAttention.length})
             </h2>
           </div>
-          <Link href="/alerts" className="text-xs text-[#8A97B0] hover:text-[#F3EAD7]">
+          <Link href="/alerts" className="text-xs text-[#94A3B8] hover:text-[#E6DCC6]">
             View all alerts →
           </Link>
         </div>
 
         {needsAttention.length === 0 ? (
-          <div className="p-4 text-xs text-[#2DD4A7]">All active shipments are currently healthy and reporting on schedule.</div>
+          <div className="p-4 text-xs text-[#7BC4A3]">All active shipments are currently healthy and reporting on schedule.</div>
         ) : (
-          <div className="divide-y divide-[#24304A]/60">
+          <div className="divide-y divide-[#283548]/60">
             {needsAttention.map((s) => (
               <div
                 key={s.id}
-                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs hover:bg-[#172136]"
+                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs hover:bg-[#1E293B]"
               >
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <Link href={`/shipments/${s.id}`} className="font-mono-num font-bold text-[#F3EAD7] hover:underline">
+                    <Link href={`/shipments/${s.id}`} className="font-mono-num font-bold text-[#E6DCC6] hover:underline">
                       {s.tracking_code}
                     </Link>
                     <span
@@ -228,15 +228,15 @@ export default function OverviewPage() {
                       {s.priority}
                     </span>
                     <HealthPill score={s.health_score} band={s.health_band} />
-                    <span className="font-mono-num text-[#8A97B0]">
+                    <span className="font-mono-num text-[#94A3B8]">
                       Last signal: {formatSignalAge(s.last_telemetry_at, clockNow)}
                     </span>
                   </div>
                   {s.why_late_summary ? (
-                    <div className="text-[11px] text-[#E8ECF4]">
-                      <span className="text-[#F5B94A]">Cause:</span> {s.why_late_summary}
+                    <div className="text-[11px] text-[#CBD5E1]">
+                      <span className="text-[#D8B467]">Cause:</span> {s.why_late_summary}
                       {s.recommended_action ? (
-                        <span className="ml-2 text-[#2DD4A7]">· Action: {s.recommended_action}</span>
+                        <span className="ml-2 text-[#7BC4A3]">· Action: {s.recommended_action}</span>
                       ) : null}
                     </div>
                   ) : null}
@@ -246,13 +246,13 @@ export default function OverviewPage() {
                   <button
                     type="button"
                     onClick={() => setSelectedId(s.id)}
-                    className="rounded border border-[#24304A] px-2.5 py-1 text-[11px] text-[#8A97B0] hover:text-[#E8ECF4]"
+                    className="rounded border border-[#283548] px-2.5 py-1 text-[11px] text-[#94A3B8] hover:text-[#F1F5F9]"
                   >
                     Focus map
                   </button>
                   <Link
                     href={`/shipments/${s.id}`}
-                    className="rounded border border-[#24304A] bg-[#0B1220] px-2.5 py-1 text-[11px] font-medium text-[#F3EAD7] hover:border-[#F3EAD7]"
+                    className="rounded border border-[#283548] bg-[#0F172A] px-2.5 py-1 text-[11px] font-medium text-[#E6DCC6] hover:border-[#E6DCC6]"
                   >
                     Inspect
                   </Link>

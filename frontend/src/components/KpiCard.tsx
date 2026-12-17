@@ -12,20 +12,12 @@ interface KpiCardProps {
   active?: boolean;
 }
 
-const ACCENT_BORDER: Record<NonNullable<KpiCardProps["accent"]>, string> = {
-  default: "border-[#24304A] hover:border-[#3A4B70]",
-  healthy: "border-[#2DD4A7]/40 hover:border-[#2DD4A7]",
-  watch: "border-[#F5B94A]/40 hover:border-[#F5B94A]",
-  risk: "border-[#F0595A]/45 hover:border-[#F0595A]",
-  lost: "border-[#9B8CFF]/45 hover:border-[#9B8CFF]",
-};
-
 const ACCENT_TEXT: Record<NonNullable<KpiCardProps["accent"]>, string> = {
-  default: "text-[#E8ECF4]",
-  healthy: "text-[#2DD4A7]",
-  watch: "text-[#F5B94A]",
-  risk: "text-[#F0595A]",
-  lost: "text-[#9B8CFF]",
+  default: "text-[#F1F5F9]",
+  healthy: "text-[#7BC4A3]",
+  watch: "text-[#D8B467]",
+  risk: "text-[#DF8686]",
+  lost: "text-[#A7AFDB]",
 };
 
 export function KpiCard({ label, value, sublabel, accent = "default", icon, onClick, active }: KpiCardProps) {
@@ -34,18 +26,18 @@ export function KpiCard({ label, value, sublabel, accent = "default", icon, onCl
     <Tag
       type={onClick ? "button" : undefined}
       onClick={onClick}
-      className={`flex flex-col justify-between rounded-lg border bg-[#121A2B] p-3.5 text-left transition-colors ${
-        ACCENT_BORDER[accent]
-      } ${active ? "ring-1 ring-[#F3EAD7]" : ""} ${onClick ? "cursor-pointer" : ""}`}
+      className={`flex flex-col justify-between rounded-lg border border-[#283548] bg-[#172033] p-3.5 text-left transition-colors hover:border-[#3E4F69] ${
+        active ? "ring-1 ring-[#E6DCC6]" : ""
+      } ${onClick ? "cursor-pointer" : ""}`}
     >
-      <div className="flex items-center justify-between gap-2 text-xs font-medium text-[#8A97B0]">
+      <div className="flex items-center justify-between gap-2 text-xs font-medium text-[#94A3B8]">
         <span className="truncate uppercase tracking-wider">{label}</span>
         {icon}
       </div>
       <div className={`mt-1.5 font-mono-num text-2xl font-semibold tracking-tight ${ACCENT_TEXT[accent]}`}>
         {value}
       </div>
-      {sublabel ? <div className="mt-1 truncate text-[11px] text-[#8A97B0]">{sublabel}</div> : null}
+      {sublabel ? <div className="mt-1 truncate text-[11px] text-[#94A3B8]">{sublabel}</div> : null}
     </Tag>
   );
 }

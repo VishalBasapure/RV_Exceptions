@@ -23,7 +23,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" className={`${ibmPlexSans.variable} ${jetbrainsMono.variable}`}>
-      <body className="bg-[#0B1220] text-[#E8ECF4] antialiased selection:bg-[#F3EAD7] selection:text-[#0B1220]">
+      <body className="bg-[#0F172A] text-[#F1F5F9] antialiased selection:bg-[#E6DCC6] selection:text-[#0F172A]">
         <Providers>{children}</Providers>
       </body>
     </html>

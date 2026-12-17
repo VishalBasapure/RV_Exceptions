@@ -1,0 +1,16 @@
+skus:
+  - code: COPY-20LB
+    name: Dunder Mifflin 20lb Copy Paper
+    case_weight_kg: 9.2
+  - code: CARDSTOCK-80LB
+    name: 80lb Heavy Cardstock
+    case_weight_kg: 12.5
+  - code: GLOSSY-BROCHURE
+    name: Glossy Brochure Stock
+    case_weight_kg: 11.0
+  - code: LEGAL-85X14
+    name: Legal Bright White 8.5x14
+    case_weight_kg: 10.4
+  - code: RECYCLED-100
+    name: 100% Post-Consumer Recycled
+    case_weight_kg: 8.8

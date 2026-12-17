@@ -37,46 +37,44 @@ export function formatSignalAge(lastIso: string | null, clockIso: string): strin
 export function statusColor(status: DisplayStatus): string {
   switch (status) {
     case "SIGNAL_LOST":
-      return "#9B8CFF";
+      return "#7C85B8";
     case "DELAYED":
     case "EXCEPTION":
-      return "#F0595A";
+      return "#C75D5D";
     case "DELIVERED":
-      return "#2DD4A7";
-    case "OUT_FOR_DELIVERY":
-      return "#38BDF8";
     case "IN_TRANSIT":
-      return "#2DD4A7";
+      return "#4D9E7B";
+    case "OUT_FOR_DELIVERY":
+      return "#5B92B3";
     case "PACKED_AT_WAREHOUSE":
     case "ORDER_PLACED":
-      return "#F5B94A";
+      return "#C89B3C";
     case "CANCELLED":
-      return "#8A97B0";
     default:
-      return "#8A97B0";
+      return "#94A3B8";
   }
 }
 
 export function healthBandStyle(band: HealthBand | null): string {
   switch (band) {
     case "HEALTHY":
-      return "bg-[#2DD4A7]/15 text-[#2DD4A7] border-[#2DD4A7]/40";
+      return "bg-[#1E293B] text-[#7BC4A3] border-[#283548]";
     case "WATCH":
-      return "bg-[#F5B94A]/15 text-[#F5B94A] border-[#F5B94A]/40";
+      return "bg-[#1E293B] text-[#D8B467] border-[#283548]";
     case "AT_RISK":
-      return "bg-[#F0595A]/15 text-[#F0595A] border-[#F0595A]/40";
+      return "bg-[#1E293B] text-[#DF8686] border-[#283548]";
     default:
-      return "bg-[#8A97B0]/15 text-[#8A97B0] border-[#8A97B0]/30";
+      return "bg-[#1E293B] text-[#94A3B8] border-[#283548]";
   }
 }
 
 export function priorityBadgeStyle(priority: Priority): string {
   switch (priority) {
     case "CRITICAL":
-      return "bg-[#F0595A]/20 text-[#F0595A] border-[#F0595A]/50";
+      return "bg-[#1E293B] text-[#DF8686] border-[#47333A]";
     case "RUSH":
-      return "bg-[#F5B94A]/20 text-[#F5B94A] border-[#F5B94A]/50";
+      return "bg-[#1E293B] text-[#D8B467] border-[#4A412A]";
     default:
-      return "bg-[#24304A]/60 text-[#E8ECF4] border-[#24304A]";
+      return "bg-[#1E293B] text-[#CBD5E1] border-[#283548]";
   }
 }

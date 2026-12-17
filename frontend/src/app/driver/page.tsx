@@ -120,26 +120,26 @@ function DriverConsoleInner() {
   };
 
   return (
-    <div className="mx-auto flex min-h-screen max-w-md flex-col justify-between bg-[#0B1220] p-4 text-xs text-[#E8ECF4]">
+    <div className="mx-auto flex min-h-screen max-w-md flex-col justify-between bg-[#0F172A] p-4 text-xs text-[#F1F5F9]">
       <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <Link href="/overview" className="inline-flex items-center gap-1 text-[#8A97B0] hover:text-[#F3EAD7]">
+          <Link href="/overview" className="inline-flex items-center gap-1 text-[#94A3B8] hover:text-[#E6DCC6]">
             <ArrowLeft className="h-4 w-4" /> Control Tower
           </Link>
           <SourceBadge source="DEVICE" />
         </div>
 
-        <div className="rounded-xl border border-[#24304A] bg-[#121A2B] p-4">
-          <div className="flex items-center gap-2 text-sm font-bold text-[#F3EAD7]">
-            <Truck className="h-4 w-4 text-[#2DD4A7]" />
+        <div className="rounded-xl border border-[#283548] bg-[#172033] p-4">
+          <div className="flex items-center gap-2 text-sm font-bold text-[#E6DCC6]">
+            <Truck className="h-4 w-4 text-[#7BC4A3]" />
             Driver Companion
           </div>
           <label className="mt-3 block space-y-1">
-            <span className="text-[11px] text-[#8A97B0]">Shipment Tracking Code</span>
+            <span className="text-[11px] text-[#94A3B8]">Shipment Tracking Code</span>
             <select
               value={shipment?.tracking_code ?? code}
               onChange={(e) => setCode(e.target.value)}
-              className="font-mono-num w-full rounded border border-[#24304A] bg-[#0B1220] px-3 py-2 text-[#F3EAD7]"
+              className="font-mono-num w-full rounded border border-[#283548] bg-[#0F172A] px-3 py-2 text-[#E6DCC6]"
             >
               {shipments.map((s) => (
                 <option key={s.id} value={s.tracking_code}>
@@ -150,19 +150,19 @@ function DriverConsoleInner() {
           </label>
 
           {shipment ? (
-            <div className="mt-3 space-y-1 rounded border border-[#24304A]/70 bg-[#0B1220] p-3 text-[11px]">
+            <div className="mt-3 space-y-1 rounded border border-[#283548]/70 bg-[#0F172A] p-3 text-[11px]">
               <div className="flex justify-between">
-                <span className="text-[#8A97B0]">Status:</span>
-                <strong className="text-[#F3EAD7]">{shipment.current_status}</strong>
+                <span className="text-[#94A3B8]">Status:</span>
+                <strong className="text-[#E6DCC6]">{shipment.current_status}</strong>
               </div>
               <div className="flex justify-between">
-                <span className="text-[#8A97B0]">Cargo:</span>
+                <span className="text-[#94A3B8]">Cargo:</span>
                 <span>
                   {shipment.product_sku} · {shipment.quantity_cases} cases
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-[#8A97B0]">Vehicle:</span>
+                <span className="text-[#94A3B8]">Vehicle:</span>
                 <span>{shipment.truck_code}</span>
               </div>
             </div>
@@ -170,10 +170,10 @@ function DriverConsoleInner() {
         </div>
 
         {errorMsg ? (
-          <div className="rounded-lg border border-[#F0595A]/50 bg-[#F0595A]/15 p-3 text-[#F0595A]">{errorMsg}</div>
+          <div className="rounded-lg border border-[#DF8686]/50 bg-[#DF8686]/15 p-3 text-[#DF8686]">{errorMsg}</div>
         ) : null}
         {statusMsg ? (
-          <div className="rounded-lg border border-[#2DD4A7]/50 bg-[#2DD4A7]/10 p-3 text-[#2DD4A7]">{statusMsg}</div>
+          <div className="rounded-lg border border-[#7BC4A3]/50 bg-[#7BC4A3]/10 p-3 text-[#7BC4A3]">{statusMsg}</div>
         ) : null}
 
         <button
@@ -181,20 +181,20 @@ function DriverConsoleInner() {
           onClick={toggleGps}
           className={`flex w-full items-center justify-center gap-2 rounded-xl py-3.5 text-sm font-semibold transition-colors ${
             sharing
-              ? "border border-[#F0595A] bg-[#F0595A]/20 text-[#F0595A]"
-              : "bg-[#2DD4A7] text-[#0B1220] hover:bg-[#25be95]"
+              ? "border border-[#C75D5D] bg-[#1E293B] text-[#DF8686]"
+              : "bg-[#E6DCC6] text-[#0F172A] hover:bg-[#dad0b8]"
           }`}
         >
-          <Radio className={`h-4 w-4 ${sharing ? "animate-pulse" : ""}`} />
-          {sharing ? "Stop Sharing REAL GPS" : "Start Sharing REAL GPS (5s)"}
+          <Radio className="h-4 w-4" />
+          {sharing ? "Stop Sharing Device GPS" : "Start Sharing Device GPS (5s)"}
         </button>
 
         {lastFix ? (
-          <div className="rounded-lg border border-[#24304A] bg-[#121A2B] p-3 font-mono-num text-[11px]">
+          <div className="rounded-lg border border-[#283548] bg-[#172033] p-3 font-mono-num text-[11px]">
             <div>
               Last Fix: {lastFix.lat.toFixed(5)}, {lastFix.lng.toFixed(5)}
             </div>
-            <div className="text-[#8A97B0]">
+            <div className="text-[#94A3B8]">
               Speed: {lastFix.speed} km/h · {lastFix.at.slice(11, 19)}Z
             </div>
           </div>
@@ -204,32 +204,32 @@ function DriverConsoleInner() {
           <button
             type="button"
             onClick={() => handleStageTap("DISPATCHED")}
-            className="flex flex-col items-center gap-1 rounded-lg border border-[#24304A] bg-[#121A2B] py-3 hover:border-[#F3EAD7]"
+            className="flex flex-col items-center gap-1 rounded-lg border border-[#283548] bg-[#172033] py-3 hover:border-[#E6DCC6]"
           >
-            <Navigation className="h-4 w-4 text-[#F5B94A]" />
+            <Navigation className="h-4 w-4 text-[#D8B467]" />
             <span>Loaded</span>
           </button>
           <button
             type="button"
             onClick={() => handleStageTap("ARRIVED_AT_HUB")}
-            className="flex flex-col items-center gap-1 rounded-lg border border-[#24304A] bg-[#121A2B] py-3 hover:border-[#F3EAD7]"
+            className="flex flex-col items-center gap-1 rounded-lg border border-[#283548] bg-[#172033] py-3 hover:border-[#E6DCC6]"
           >
-            <MapPin className="h-4 w-4 text-[#38BDF8]" />
+            <MapPin className="h-4 w-4 text-[#7EB2D4]" />
             <span>Checkpoint</span>
           </button>
           <button
             type="button"
             onClick={() => handleStageTap("DELIVERED")}
-            className="flex flex-col items-center gap-1 rounded-lg border border-[#24304A] bg-[#121A2B] py-3 hover:border-[#2DD4A7]"
+            className="flex flex-col items-center gap-1 rounded-lg border border-[#283548] bg-[#172033] py-3 hover:border-[#7BC4A3]"
           >
-            <CheckCircle2 className="h-4 w-4 text-[#2DD4A7]" />
+            <CheckCircle2 className="h-4 w-4 text-[#7BC4A3]" />
             <span>Delivered</span>
           </button>
         </div>
       </div>
 
-      <p className="mt-6 text-center text-[11px] text-[#8A97B0]">
-        Device telemetry posts as <span className="text-[#2DD4A7]">source=DEVICE</span> (REAL GPS). Phone GPS requires HTTPS
+      <p className="mt-6 text-center text-[11px] text-[#94A3B8]">
+        Device telemetry posts as <span className="text-[#7BC4A3]">source=DEVICE</span> (REAL GPS). Phone GPS requires HTTPS
         or localhost.
       </p>
     </div>
@@ -240,7 +240,7 @@ export default function DriverPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-[#0B1220] text-xs text-[#8A97B0]">
+        <div className="flex min-h-screen items-center justify-center bg-[#0F172A] text-xs text-[#94A3B8]">
           Loading Driver Console...
         </div>
       }

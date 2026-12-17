@@ -39,13 +39,13 @@ export function Timeline({ events, onReplayStep }: TimelineProps) {
   }, [replayIdx, events, onReplayStep]);
 
   return (
-    <div className="flex flex-col rounded-lg border border-[#24304A] bg-[#121A2B]">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#24304A] px-4 py-3">
+    <div className="flex flex-col rounded-lg border border-[#283548] bg-[#172033]">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#283548] px-4 py-3">
         <div>
-          <h3 className="text-xs font-semibold tracking-wider text-[#F3EAD7] uppercase">
+          <h3 className="text-xs font-semibold tracking-wider text-[#E6DCC6] uppercase">
             Immutable Audit Timeline
           </h3>
-          <p className="mt-0.5 text-[11px] text-[#8A97B0]">
+          <p className="mt-0.5 text-[11px] text-[#94A3B8]">
             Hash-chained ledger ({events.length} events) · scrub to replay
           </p>
         </div>
@@ -58,9 +58,9 @@ export function Timeline({ events, onReplayStep }: TimelineProps) {
                 if (replayIdx === null || replayIdx >= events.length - 1) setReplayIdx(0);
                 setPlaying((p) => !p);
               }}
-              className="inline-flex items-center gap-1 rounded border border-[#24304A] bg-[#172136] px-2.5 py-1 text-xs font-medium text-[#E8ECF4] hover:border-[#F3EAD7]"
+              className="inline-flex items-center gap-1 rounded border border-[#283548] bg-[#1E293B] px-2.5 py-1 text-xs font-medium text-[#F1F5F9] hover:border-[#E6DCC6]"
             >
-              {playing ? <Pause className="h-3.5 w-3.5 text-[#F5B94A]" /> : <Play className="h-3.5 w-3.5 text-[#2DD4A7]" />}
+              {playing ? <Pause className="h-3.5 w-3.5 text-[#D8B467]" /> : <Play className="h-3.5 w-3.5 text-[#7BC4A3]" />}
               {playing ? "Pause" : "Replay"}
             </button>
             <input
@@ -72,7 +72,7 @@ export function Timeline({ events, onReplayStep }: TimelineProps) {
                 setPlaying(false);
                 setReplayIdx(Number(e.target.value));
               }}
-              className="w-24 accent-[#F5B94A]"
+              className="w-24 accent-[#D8B467]"
               aria-label="Replay audit events"
             />
             {replayIdx !== null ? (
@@ -82,7 +82,7 @@ export function Timeline({ events, onReplayStep }: TimelineProps) {
                   setPlaying(false);
                   setReplayIdx(null);
                 }}
-                className="inline-flex items-center gap-1 rounded border border-[#24304A] px-2 py-1 text-[11px] text-[#8A97B0] hover:text-[#E8ECF4]"
+                className="inline-flex items-center gap-1 rounded border border-[#283548] px-2 py-1 text-[11px] text-[#94A3B8] hover:text-[#F1F5F9]"
                 title="Exit replay mode"
               >
                 <RotateCcw className="h-3 w-3" />
@@ -93,9 +93,9 @@ export function Timeline({ events, onReplayStep }: TimelineProps) {
         ) : null}
       </div>
 
-      <div className="max-h-[420px] divide-y divide-[#24304A]/60 overflow-y-auto">
+      <div className="max-h-[420px] divide-y divide-[#283548]/60 overflow-y-auto">
         {events.length === 0 ? (
-          <div className="p-4 text-xs text-[#8A97B0]">No audit events recorded yet.</div>
+          <div className="p-4 text-xs text-[#94A3B8]">No audit events recorded yet.</div>
         ) : (
           events.map((ev, idx) => {
             const isHighlighted = replayIdx !== null && idx === replayIdx;
@@ -109,32 +109,32 @@ export function Timeline({ events, onReplayStep }: TimelineProps) {
                 }}
                 className={`cursor-pointer px-4 py-3 transition-colors ${
                   isHighlighted
-                    ? "border-l-2 border-l-[#F5B94A] bg-[#F5B94A]/10"
+                    ? "border-l-2 border-l-[#D8B467] bg-[#1E293B]"
                     : isFutureInReplay
                     ? "opacity-40"
-                    : "hover:bg-[#172136]"
+                    : "hover:bg-[#1E293B]"
                 }`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <span className="font-mono-num rounded bg-[#0B1220] px-1.5 py-0.5 text-[11px] font-semibold text-[#F3EAD7]">
+                    <span className="font-mono-num rounded bg-[#0F172A] px-1.5 py-0.5 text-[11px] font-semibold text-[#E6DCC6]">
                       #{ev.shipment_seq}
                     </span>
-                    <span className="text-xs font-semibold text-[#E8ECF4]">{ev.event_type}</span>
-                    <span className="rounded border border-[#24304A] px-1.5 py-0.5 text-[10px] text-[#8A97B0]">
+                    <span className="text-xs font-semibold text-[#F1F5F9]">{ev.event_type}</span>
+                    <span className="rounded border border-[#283548] px-1.5 py-0.5 text-[10px] text-[#94A3B8]">
                       {ev.channel}
                     </span>
                     <SourceBadge source={ev.source} />
                     {ev.is_late ? (
-                      <span className="inline-flex items-center gap-1 rounded bg-[#F5B94A]/20 px-1.5 py-0.5 text-[10px] font-semibold text-[#F5B94A]">
+                      <span className="inline-flex items-center gap-1 rounded bg-[#D8B467]/20 px-1.5 py-0.5 text-[10px] font-semibold text-[#D8B467]">
                         <Clock className="h-3 w-3" /> LATE
                       </span>
                     ) : null}
                   </div>
-                  <div className="flex items-center gap-2 text-[11px] text-[#8A97B0]">
+                  <div className="flex items-center gap-2 text-[11px] text-[#94A3B8]">
                     <span className="font-mono-num">{formatUtcTime(ev.occurred_at)}</span>
                     <span
-                      className="inline-flex items-center gap-0.5 font-mono-num text-[10px] text-[#2DD4A7]"
+                      className="inline-flex items-center gap-0.5 font-mono-num text-[10px] text-[#7BC4A3]"
                       title={`SHA-256 chain hash: ${ev.event_hash}`}
                     >
                       <Hash className="h-3 w-3" />
@@ -143,9 +143,9 @@ export function Timeline({ events, onReplayStep }: TimelineProps) {
                     </span>
                   </div>
                 </div>
-                <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#8A97B0]">
+                <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#94A3B8]">
                   <span>
-                    Status → <strong className="text-[#E8ECF4]">{ev.status_after}</strong>
+                    Status → <strong className="text-[#F1F5F9]">{ev.status_after}</strong>
                     {ev.location_name ? ` · ${ev.location_name}` : ""}
                   </span>
                   {ev.actor_label ? <span>Actor: {ev.actor_label}</span> : null}

@@ -6,8 +6,8 @@ import type { Shipment } from "@/types/domain";
 const FleetMapClient = dynamic(() => import("./FleetMapClient").then((m) => m.FleetMapClient), {
   ssr: false,
   loading: () => (
-    <div className="flex h-[380px] w-full animate-pulse items-center justify-center rounded-lg border border-[#24304A] bg-[#121A2B] text-xs text-[#8A97B0]">
-      Loading Northeast Corridor Map...
+    <div className="flex h-[380px] w-full animate-pulse items-center justify-center rounded-lg border border-[#283548] bg-[#172033] text-xs text-[#94A3B8]">
+      Loading Bengaluru & Karnataka Corridor Map...
     </div>
   ),
 });

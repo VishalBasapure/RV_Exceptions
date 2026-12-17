@@ -18,30 +18,30 @@ export default function SustainabilityPage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-base font-semibold text-[#F3EAD7]">Sustainability & SDG Impact</h1>
-          <p className="text-xs text-[#8A97B0]">
+          <h1 className="text-base font-semibold text-[#E6DCC6]">Sustainability & SDG Impact</h1>
+          <p className="text-xs text-[#94A3B8]">
             SDG 9, 12, and 13 operational telemetry — measurement only, all carbon figures labelled ESTIMATE
           </p>
         </div>
 
-        <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-[#24304A] bg-[#121A2B] px-3 py-1.5 text-xs text-[#E8ECF4]">
+        <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-[#283548] bg-[#172033] px-3 py-1.5 text-xs text-[#F1F5F9]">
           <input
             type="checkbox"
             checked={includeSimulated}
             onChange={(e) => setIncludeSimulated(e.target.checked)}
-            className="accent-[#F5B94A]"
+            className="accent-[#D8B467]"
           />
           <span>Include SIMULATED shipments</span>
         </label>
       </div>
 
       {isLoading || !stats ? (
-        <div className="h-64 animate-pulse rounded-lg border border-[#24304A] bg-[#121A2B]" />
+        <div className="h-64 animate-pulse rounded-lg border border-[#283548] bg-[#172033]" />
       ) : (
         <>
           <section className="space-y-2">
-            <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-[#F3EAD7] uppercase">
-              <ShieldCheck className="h-4 w-4 text-[#2DD4A7]" />
+            <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-[#E6DCC6] uppercase">
+              <ShieldCheck className="h-4 w-4 text-[#7BC4A3]" />
               SDG 9 · Industry, Innovation & Resilient Infrastructure
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -67,8 +67,8 @@ export default function SustainabilityPage() {
           </section>
 
           <section className="space-y-2">
-            <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-[#F3EAD7] uppercase">
-              <Truck className="h-4 w-4 text-[#F5B94A]" />
+            <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-[#E6DCC6] uppercase">
+              <Truck className="h-4 w-4 text-[#D8B467]" />
               SDG 12 · Responsible Consumption & Waste Prevention
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -89,11 +89,11 @@ export default function SustainabilityPage() {
 
           <section className="space-y-2">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-[#F3EAD7] uppercase">
-                <Leaf className="h-4 w-4 text-[#2DD4A7]" />
+              <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-[#E6DCC6] uppercase">
+                <Leaf className="h-4 w-4 text-[#7BC4A3]" />
                 SDG 13 · Climate Action (Carbon Footprint)
               </div>
-              <span className="rounded border border-[#F5B94A]/50 bg-[#F5B94A]/15 px-2 py-0.5 text-[10px] font-semibold text-[#F5B94A]">
+              <span className="rounded border border-[#283548] bg-[#1E293B] px-2 py-0.5 text-[10px] font-medium text-[#D8B467]">
                 ESTIMATE
               </span>
             </div>
@@ -122,12 +122,12 @@ export default function SustainabilityPage() {
             </div>
           </section>
 
-          <div className="flex items-start gap-2.5 rounded-lg border border-[#24304A] bg-[#121A2B] p-4 text-xs text-[#8A97B0]">
-            <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#F3EAD7]" />
+          <div className="flex items-start gap-2.5 rounded-lg border border-[#283548] bg-[#172033] p-4 text-xs text-[#94A3B8]">
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#E6DCC6]" />
             <div>
-              <div className="font-semibold text-[#F3EAD7]">Methodology & Honesty Disclosure</div>
+              <div className="font-semibold text-[#E6DCC6]">Methodology & Honesty Disclosure</div>
               <p className="mt-1">
-                Road emission factor: <span className="font-mono-num text-[#E8ECF4]">{stats.emission_factor_citation}</span>.
+                Road emission factor: <span className="font-mono-num text-[#F1F5F9]">{stats.emission_factor_citation}</span>.
                 Carbon values are <strong>ESTIMATES</strong> over planned/travelled distances; Checkpoint 1 measures baseline
                 footprint without claiming reductions. Consolidation analytics are reserved as a Checkpoint 2+ extension.
               </p>

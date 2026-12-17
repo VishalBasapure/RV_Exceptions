@@ -43,18 +43,18 @@ export default function AlertsPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-base font-semibold text-[#F3EAD7]">Alerts & Data Quality</h1>
-          <p className="text-xs text-[#8A97B0]">
+          <h1 className="text-base font-semibold text-[#E6DCC6]">Alerts & Data Quality</h1>
+          <p className="text-xs text-[#94A3B8]">
             Rule-based operational alerts and rejected invalid/out-of-order ingestion ledger
           </p>
         </div>
 
-        <div className="flex items-center gap-1 rounded-lg border border-[#24304A] bg-[#121A2B] p-1 text-xs">
+        <div className="flex items-center gap-1 rounded-lg border border-[#283548] bg-[#172033] p-1 text-xs">
           <button
             type="button"
             onClick={() => setTab("alerts")}
             className={`rounded px-3 py-1.5 font-medium ${
-              tab === "alerts" ? "bg-[#F3EAD7] text-[#0B1220]" : "text-[#8A97B0] hover:text-[#E8ECF4]"
+              tab === "alerts" ? "bg-[#E6DCC6] text-[#0F172A]" : "text-[#94A3B8] hover:text-[#F1F5F9]"
             }`}
           >
             Operational Alerts ({alerts.filter((a) => a.status !== "RESOLVED").length})
@@ -63,7 +63,7 @@ export default function AlertsPage() {
             type="button"
             onClick={() => setTab("quality")}
             className={`rounded px-3 py-1.5 font-medium ${
-              tab === "quality" ? "bg-[#F3EAD7] text-[#0B1220]" : "text-[#8A97B0] hover:text-[#E8ECF4]"
+              tab === "quality" ? "bg-[#E6DCC6] text-[#0F172A]" : "text-[#94A3B8] hover:text-[#F1F5F9]"
             }`}
           >
             Data Quality / Rejected ({rejections.length})
@@ -81,8 +81,8 @@ export default function AlertsPage() {
                 onClick={() => setStatusFilter(f)}
                 className={`rounded border px-3 py-1 ${
                   statusFilter === f
-                    ? "border-[#F3EAD7] bg-[#172136] text-[#F3EAD7]"
-                    : "border-[#24304A] bg-[#121A2B] text-[#8A97B0]"
+                    ? "border-[#E6DCC6] bg-[#1E293B] text-[#E6DCC6]"
+                    : "border-[#283548] bg-[#172033] text-[#94A3B8]"
                 }`}
               >
                 {f}
@@ -91,7 +91,7 @@ export default function AlertsPage() {
           </div>
 
           {filteredAlerts.length === 0 ? (
-            <div className="rounded-lg border border-[#24304A] bg-[#121A2B] p-6 text-xs text-[#8A97B0]">
+            <div className="rounded-lg border border-[#283548] bg-[#172033] p-6 text-xs text-[#94A3B8]">
               No alerts in this filter.
             </div>
           ) : (
@@ -99,32 +99,32 @@ export default function AlertsPage() {
               {filteredAlerts.map((a) => (
                 <div
                   key={a.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#24304A] bg-[#121A2B] p-4 text-xs"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#283548] bg-[#172033] p-4 text-xs"
                 >
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span
                         className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-semibold uppercase ${
                           a.severity === "CRITICAL"
-                            ? "bg-[#F0595A]/20 text-[#F0595A]"
+                            ? "bg-[#DF8686]/20 text-[#DF8686]"
                             : a.severity === "WARNING"
-                            ? "bg-[#F5B94A]/20 text-[#F5B94A]"
-                            : "bg-[#38BDF8]/20 text-[#38BDF8]"
+                            ? "bg-[#D8B467]/20 text-[#D8B467]"
+                            : "bg-[#7EB2D4]/20 text-[#7EB2D4]"
                         }`}
                       >
                         <AlertTriangle className="h-3 w-3" />
                         {a.severity}
                       </span>
-                      <span className="font-semibold text-[#E8ECF4]">{a.title}</span>
-                      <Link href={`/shipments/${a.shipment_id}`} className="font-mono-num text-[#F3EAD7] underline">
+                      <span className="font-semibold text-[#F1F5F9]">{a.title}</span>
+                      <Link href={`/shipments/${a.shipment_id}`} className="font-mono-num text-[#E6DCC6] underline">
                         {a.tracking_code}
                       </Link>
-                      <span className="rounded border border-[#24304A] px-1.5 py-0.5 text-[10px] text-[#8A97B0]">
+                      <span className="rounded border border-[#283548] px-1.5 py-0.5 text-[10px] text-[#94A3B8]">
                         {a.status}
                       </span>
                     </div>
-                    <p className="text-[#8A97B0]">{a.explanation}</p>
-                    <div className="font-mono-num text-[11px] text-[#8A97B0]">
+                    <p className="text-[#94A3B8]">{a.explanation}</p>
+                    <div className="font-mono-num text-[11px] text-[#94A3B8]">
                       Opened: {formatUtcDateTime(a.opened_at)}
                       {a.resolved_at ? ` · Resolved (${a.resolution}): ${formatUtcDateTime(a.resolved_at)}` : ""}
                     </div>
@@ -136,7 +136,7 @@ export default function AlertsPage() {
                         <button
                           type="button"
                           onClick={() => handleAck(a.id)}
-                          className="inline-flex items-center gap-1 rounded border border-[#24304A] bg-[#0B1220] px-2.5 py-1.5 text-[#E8ECF4] hover:border-[#F5B94A]"
+                          className="inline-flex items-center gap-1 rounded border border-[#283548] bg-[#0F172A] px-2.5 py-1.5 text-[#F1F5F9] hover:border-[#D8B467]"
                         >
                           <Check className="h-3.5 w-3.5" /> Ack
                         </button>
@@ -144,7 +144,7 @@ export default function AlertsPage() {
                       <button
                         type="button"
                         onClick={() => handleResolve(a.id)}
-                        className="inline-flex items-center gap-1 rounded border border-[#2DD4A7]/50 bg-[#2DD4A7]/15 px-2.5 py-1.5 text-[#2DD4A7] hover:bg-[#2DD4A7]/25"
+                        className="inline-flex items-center gap-1 rounded border border-[#7BC4A3]/50 bg-[#7BC4A3]/15 px-2.5 py-1.5 text-[#7BC4A3] hover:bg-[#7BC4A3]/25"
                       >
                         <CheckCircle2 className="h-3.5 w-3.5" /> Resolve
                       </button>
@@ -156,13 +156,13 @@ export default function AlertsPage() {
           )}
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-[#24304A] bg-[#121A2B]">
+        <div className="overflow-x-auto rounded-lg border border-[#283548] bg-[#172033]">
           {rejections.length === 0 ? (
-            <div className="p-6 text-xs text-[#8A97B0]">No rejected events recorded yet.</div>
+            <div className="p-6 text-xs text-[#94A3B8]">No rejected events recorded yet.</div>
           ) : (
             <table className="w-full border-collapse text-left text-xs">
               <thead>
-                <tr className="border-b border-[#24304A] text-[11px] text-[#8A97B0] uppercase">
+                <tr className="border-b border-[#283548] text-[11px] text-[#94A3B8] uppercase">
                   <th className="px-4 py-2.5">Received (UTC)</th>
                   <th className="px-4 py-2.5">Shipment</th>
                   <th className="px-4 py-2.5">Attempted Event</th>
@@ -171,11 +171,11 @@ export default function AlertsPage() {
                   <th className="px-4 py-2.5">Source</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#24304A]/60">
+              <tbody className="divide-y divide-[#283548]/60">
                 {rejections.map((r) => (
-                  <tr key={r.id} className="hover:bg-[#172136]">
-                    <td className="px-4 py-2.5 font-mono-num text-[#8A97B0]">{formatUtcDateTime(r.received_at)}</td>
-                    <td className="px-4 py-2.5 font-mono-num text-[#F3EAD7]">
+                  <tr key={r.id} className="hover:bg-[#1E293B]">
+                    <td className="px-4 py-2.5 font-mono-num text-[#94A3B8]">{formatUtcDateTime(r.received_at)}</td>
+                    <td className="px-4 py-2.5 font-mono-num text-[#E6DCC6]">
                       {r.shipment_id ? (
                         <Link href={`/shipments/${r.shipment_id}`} className="hover:underline">
                           {r.tracking_code ?? r.shipment_id}
@@ -184,13 +184,13 @@ export default function AlertsPage() {
                         "—"
                       )}
                     </td>
-                    <td className="px-4 py-2.5 font-mono-num text-[#E8ECF4]">{r.attempted_event_type ?? "—"}</td>
+                    <td className="px-4 py-2.5 font-mono-num text-[#F1F5F9]">{r.attempted_event_type ?? "—"}</td>
                     <td className="px-4 py-2.5">
-                      <span className="inline-flex items-center gap-1 rounded bg-[#F0595A]/20 px-2 py-0.5 font-mono-num text-[11px] font-semibold text-[#F0595A]">
+                      <span className="inline-flex items-center gap-1 rounded bg-[#DF8686]/20 px-2 py-0.5 font-mono-num text-[11px] font-semibold text-[#DF8686]">
                         <ShieldAlert className="h-3 w-3" /> {r.reason_code}
                       </span>
                     </td>
-                    <td className="px-4 py-2.5 text-[#E8ECF4]">{r.reason_detail}</td>
+                    <td className="px-4 py-2.5 text-[#F1F5F9]">{r.reason_detail}</td>
                     <td className="px-4 py-2.5">
                       <SourceBadge source={r.source} />
                     </td>

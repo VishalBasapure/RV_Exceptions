@@ -1,0 +1,21 @@
+# Health & SLA scoring assumptions (CP1 rule-based)
+initial_score: 100
+bands:
+  healthy_min: 80
+  watch_min: 50
+
+sla_deductions:
+  past_promised_at: 40
+  risk_ge_80: 30
+  risk_ge_50: 15
+
+telemetry_silence_multipliers:
+  stale: 3
+  lost: 6
+  stale_deduction: 20
+  lost_deduction: 40
+
+exception_deduction: 20
+rejections_24h_threshold: 3
+rejections_24h_deduction: 5
+exception_penalty_minutes: 30

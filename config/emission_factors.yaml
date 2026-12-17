@@ -1,0 +1,8 @@
+# Cited baseline freight emission factors (kg CO2e per tonne-km)
+# Citation: UK DESNZ / DEFRA 2024 Greenhouse Gas Conversion Factors for Company Reporting (All HGVs avg)
+citation: "UK DESNZ/DEFRA 2024 Road Freight HGV Average (0.107 kg CO2e/tonne-km)"
+factors:
+  ROAD: 0.107
+  RAIL: 0.028
+  AIR: 0.602
+  SEA: 0.016
