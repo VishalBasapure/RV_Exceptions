@@ -183,10 +183,26 @@ export default function ProcurementPage() {
   }, [loadAll]);
 
   useEffect(() => {
-    if (scopedWarehouses.length > 0 && !poWarehouseId) {
+    const qWh = searchParams.get("warehouse_id");
+    const qSku = searchParams.get("sku_id");
+    const qQty = Number(searchParams.get("qty"));
+    if (qWh && scopedWarehouses.some((w) => w.id === qWh)) {
+      setPoWarehouseId(qWh);
+    } else if (scopedWarehouses.length > 0 && !poWarehouseId) {
       setPoWarehouseId(scopedWarehouses[0].id);
     }
-  }, [scopedWarehouses, poWarehouseId]);
+    if (qSku) {
+      setPoLines((prev) => [
+        {
+          key: prev[0]?.key ?? "line-1",
+          sku_id: qSku,
+          quantity_ordered: Number.isFinite(qQty) && qQty > 0 ? qQty : prev[0]?.quantity_ordered ?? 50,
+          unit_price: prev[0]?.unit_price ?? 100,
+        },
+        ...prev.slice(1),
+      ]);
+    }
+  }, [scopedWarehouses, poWarehouseId, searchParams]);
 
   useEffect(() => {
     if (!selectedPoId || !orgId) {
