@@ -29,7 +29,7 @@ export const SEED_VEHICLES: Omit<Vehicle, "current_shipment_id" | "current_track
 ];
 
 export const SKU_CATALOG = [
-  { code: "COPY-20LB", label: "Dunder Mifflin 20lb Copy Paper", case_weight_kg: 9.2 },
+  { code: "COPY-20LB", label: "20lb Standard Copy Paper", case_weight_kg: 9.2 },
   { code: "CARDSTOCK-80LB", label: "80lb Heavy Cardstock", case_weight_kg: 12.5 },
   { code: "GLOSSY-BROCHURE", label: "Glossy Brochure Stock", case_weight_kg: 11.0 },
   { code: "LEGAL-85X14", label: "Legal Bright White 8.5x14", case_weight_kg: 10.4 },

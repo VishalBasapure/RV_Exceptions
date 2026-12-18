@@ -1,0 +1,508 @@
+{
+  "locations": [
+    {
+      "id": "hub-blr",
+      "code": "BLR",
+      "name": "Peenya Warehouse, Bengaluru",
+      "kind": "WAREHOUSE",
+      "lat": 13.0285,
+      "lng": 77.5197,
+      "capacity_cases": 8000,
+      "created_at": "2026-12-17T11:24:18.603415+00:00"
+    },
+    {
+      "id": "hub-ecp",
+      "code": "ECP",
+      "name": "Electronic City Hub",
+      "kind": "HUB",
+      "lat": 12.8452,
+      "lng": 77.6602,
+      "capacity_cases": 3500,
+      "created_at": "2026-12-17T11:24:18.603415+00:00"
+    },
+    {
+      "id": "hub-wfd",
+      "code": "WFD",
+      "name": "Whitefield Branch",
+      "kind": "BRANCH",
+      "lat": 12.9698,
+      "lng": 77.7499,
+      "capacity_cases": 3000,
+      "created_at": "2026-12-17T11:24:18.603415+00:00"
+    },
+    {
+      "id": "hub-yhk",
+      "code": "YHK",
+      "name": "Yelahanka Hub",
+      "kind": "HUB",
+      "lat": 13.1007,
+      "lng": 77.5963,
+      "capacity_cases": 3500,
+      "created_at": "2026-12-17T11:24:18.603415+00:00"
+    },
+    {
+      "id": "hub-mys",
+      "code": "MYS",
+      "name": "Mysuru Branch",
+      "kind": "BRANCH",
+      "lat": 12.2958,
+      "lng": 76.6394,
+      "capacity_cases": 4000,
+      "created_at": "2026-12-17T11:24:18.603415+00:00"
+    },
+    {
+      "id": "hub-tum",
+      "code": "TUM",
+      "name": "Tumakuru Hub",
+      "kind": "HUB",
+      "lat": 13.3379,
+      "lng": 77.1173,
+      "capacity_cases": 3000,
+      "created_at": "2026-12-17T11:24:18.603415+00:00"
+    },
+    {
+      "id": "hub-hsn",
+      "code": "HSN",
+      "name": "Hassan Branch",
+      "kind": "BRANCH",
+      "lat": 13.0068,
+      "lng": 76.1004,
+      "capacity_cases": 2500,
+      "created_at": "2026-12-17T11:24:18.603415+00:00"
+    },
+    {
+      "id": "hub-mng",
+      "code": "MNG",
+      "name": "Mangaluru Branch",
+      "kind": "BRANCH",
+      "lat": 12.9141,
+      "lng": 74.856,
+      "capacity_cases": 4500,
+      "created_at": "2026-12-17T11:24:18.603415+00:00"
+    },
+    {
+      "id": "hub-hos",
+      "code": "HOS",
+      "name": "Hosur Branch",
+      "kind": "BRANCH",
+      "lat": 12.7409,
+      "lng": 77.8253,
+      "capacity_cases": 3000,
+      "created_at": "2026-12-17T11:24:18.603415+00:00"
+    }
+  ],
+  "vehicles": [
+    {
+      "id": "veh-01",
+      "truck_code": "KA-01-TRK-01",
+      "driver_name": "Darryl Philbin",
+      "active": true,
+      "dead_zone_active": false,
+      "created_at": "2026-12-17T11:24:18.603415+00:00"
+    },
+    {
+      "id": "veh-02",
+      "truck_code": "KA-01-TRK-02",
+      "driver_name": "Lonny Collins",
+      "active": true,
+      "dead_zone_active": false,
+      "created_at": "2026-12-17T11:24:18.603415+00:00"
+    },
+    {
+      "id": "veh-03",
+      "truck_code": "KA-02-TRK-03",
+      "driver_name": "Ravi Kumar",
+      "active": true,
+      "dead_zone_active": false,
+      "created_at": "2026-12-17T11:24:18.603415+00:00"
+    },
+    {
+      "id": "veh-04",
+      "truck_code": "KA-02-TRK-04",
+      "driver_name": "Madge Madsen",
+      "active": true,
+      "dead_zone_active": false,
+      "created_at": "2026-12-17T11:24:18.603415+00:00"
+    },
+    {
+      "id": "veh-05",
+      "truck_code": "KA-03-TRK-05",
+      "driver_name": "Arjun Gowda",
+      "active": true,
+      "dead_zone_active": false,
+      "created_at": "2026-12-17T11:24:18.603415+00:00"
+    },
+    {
+      "id": "veh-06",
+      "truck_code": "KA-03-TRK-06",
+      "driver_name": "Jerry DiCanio",
+      "active": true,
+      "dead_zone_active": false,
+      "created_at": "2026-12-17T11:24:18.603415+00:00"
+    },
+    {
+      "id": "veh-07",
+      "truck_code": "KA-04-TRK-07",
+      "driver_name": "Nate Nickerson",
+      "active": true,
+      "dead_zone_active": false,
+      "created_at": "2026-12-17T11:24:18.603415+00:00"
+    },
+    {
+      "id": "veh-08",
+      "truck_code": "KA-04-TRK-08",
+      "driver_name": "Karthik Nair",
+      "active": true,
+      "dead_zone_active": false,
+      "created_at": "2026-12-17T11:24:18.603415+00:00"
+    },
+    {
+      "id": "veh-09",
+      "truck_code": "KA-05-TRK-09",
+      "driver_name": "Val Johnson",
+      "active": true,
+      "dead_zone_active": false,
+      "created_at": "2026-12-17T11:24:18.603415+00:00"
+    },
+    {
+      "id": "veh-10",
+      "truck_code": "KA-05-TRK-10",
+      "driver_name": "Deepak Shetty",
+      "active": true,
+      "dead_zone_active": false,
+      "created_at": "2026-12-17T11:24:18.603415+00:00"
+    },
+    {
+      "id": "veh-11",
+      "truck_code": "KA-09-TRK-11",
+      "driver_name": "Matt Vance",
+      "active": true,
+      "dead_zone_active": false,
+      "created_at": "2026-12-17T11:24:18.603415+00:00"
+    },
+    {
+      "id": "veh-12",
+      "truck_code": "KA-19-TRK-12",
+      "driver_name": "Suresh Rao",
+      "active": true,
+      "dead_zone_active": false,
+      "created_at": "2026-12-17T11:24:18.603415+00:00"
+    }
+  ],
+  "shipments": [
+    {
+      "id": "eca20a5d-0e83-4725-9aa5-c985e4f78c39",
+      "tracking_code": "SK-BLR-2960",
+      "origin_id": "hub-blr",
+      "destination_id": "hub-mys",
+      "vehicle_id": "veh-01",
+      "priority": "RUSH",
+      "product_sku": "COPY-20LB",
+      "quantity_cases": 120,
+      "weight_kg": 1104.0,
+      "transport_mode": "ROAD",
+      "route_key": "BLR->MYS",
+      "corridor_label": "NH-275",
+      "promised_at": "2026-12-17T17:26:50.071+00:00",
+      "planned_distance_km": 127.99,
+      "expected_ping_seconds": 30,
+      "data_source": "MANUAL",
+      "sim_controlled": true,
+      "current_status": "DELIVERED",
+      "display_status": "DELIVERED",
+      "resume_status": null,
+      "exception_type": null,
+      "current_lat": 12.2958,
+      "current_lng": 76.6394,
+      "speed_kmh": 0,
+      "heading_deg": 228,
+      "route_progress_km": 127.99,
+      "deviation_km": 0.0,
+      "distance_travelled_km": 127.99,
+      "last_telemetry_at": "2026-12-17T16:24:03.815+00:00",
+      "telemetry_stale": false,
+      "signal_lost": false,
+      "last_event_at": "2026-12-17T16:24:03.815+00:00",
+      "last_shipment_seq": 5,
+      "last_event_hash": "e464a701e219c68ee5720bf6366176da0116acf7d478b054067d618fd3137d2c",
+      "delivered_at": "2026-12-17T16:24:03.815+00:00",
+      "sla_risk_pct": 0,
+      "health_score": 96,
+      "health_band": "HEALTHY",
+      "health_reasons": [],
+      "why_late_summary": null,
+      "recommended_action": null,
+      "carbon_estimate_kg": 12.43,
+      "route_points": [
+        {
+          "lat": 13.0285,
+          "lng": 77.5197,
+          "cum_km": 0
+        },
+        {
+          "lat": 13.009083,
+          "lng": 77.509083,
+          "cum_km": 2.446
+        },
+        {
+          "lat": 12.989667,
+          "lng": 77.498467,
+          "cum_km": 4.893
+        },
+        {
+          "lat": 12.97025,
+          "lng": 77.48785,
+          "cum_km": 7.339
+        },
+        {
+          "lat": 12.950833,
+          "lng": 77.477233,
+          "cum_km": 9.785
+        },
+        {
+          "lat": 12.931417,
+          "lng": 77.466617,
+          "cum_km": 12.232
+        },
+        {
+          "lat": 12.912,
+          "lng": 77.456,
+          "cum_km": 14.678
+        },
+        {
+          "lat": 12.880167,
+          "lng": 77.426833,
+          "cum_km": 19.424
+        },
+        {
+          "lat": 12.848333,
+          "lng": 77.397667,
+          "cum_km": 24.171
+        },
+        {
+          "lat": 12.8165,
+          "lng": 77.3685,
+          "cum_km": 28.917
+        },
+        {
+          "lat": 12.784667,
+          "lng": 77.339333,
+          "cum_km": 33.664
+        },
+        {
+          "lat": 12.752833,
+          "lng": 77.310167,
+          "cum_km": 38.411
+        },
+        {
+          "lat": 12.721,
+          "lng": 77.281,
+          "cum_km": 43.158
+        },
+        {
+          "lat": 12.687833,
+          "lng": 77.216667,
+          "cum_km": 51.051
+        },
+        {
+          "lat": 12.654667,
+          "lng": 77.152333,
+          "cum_km": 58.945
+        },
+        {
+          "lat": 12.6215,
+          "lng": 77.088,
+          "cum_km": 66.839
+        },
+        {
+          "lat": 12.588333,
+          "lng": 77.023667,
+          "cum_km": 74.735
+        },
+        {
+          "lat": 12.555167,
+          "lng": 76.959333,
+          "cum_km": 82.631
+        },
+        {
+          "lat": 12.522,
+          "lng": 76.895,
+          "cum_km": 90.528
+        },
+        {
+          "lat": 12.4843,
+          "lng": 76.8524,
+          "cum_km": 96.77
+        },
+        {
+          "lat": 12.4466,
+          "lng": 76.8098,
+          "cum_km": 103.012
+        },
+        {
+          "lat": 12.4089,
+          "lng": 76.7672,
+          "cum_km": 109.255
+        },
+        {
+          "lat": 12.3712,
+          "lng": 76.7246,
+          "cum_km": 115.498
+        },
+        {
+          "lat": 12.3335,
+          "lng": 76.682,
+          "cum_km": 121.742
+        },
+        {
+          "lat": 12.2958,
+          "lng": 76.6394,
+          "cum_km": 127.986
+        }
+      ],
+      "created_at": "2026-12-17T11:26:50.233918+00:00",
+      "updated_at": "2026-12-17T16:24:04.548863+00:00"
+    }
+  ],
+  "shipment_events": [
+    {
+      "id": "fe680093-b864-4c32-9b38-026f6b174e17",
+      "seq": 1,
+      "shipment_id": "eca20a5d-0e83-4725-9aa5-c985e4f78c39",
+      "shipment_seq": 1,
+      "event_type": "ORDER_PLACED",
+      "channel": "OPERATOR",
+      "occurred_at": "2026-12-17T11:26:50.427+00:00",
+      "recorded_at": "2026-12-17T11:26:50.577057+00:00",
+      "lat": 13.0285,
+      "lng": 77.5197,
+      "location_name": "Peenya Warehouse, Bengaluru",
+      "status_after": "ORDER_PLACED",
+      "is_late": false,
+      "source": "MANUAL",
+      "actor_label": "Open Board Operator",
+      "idempotency_key": "init-eca20a5d-0e83-4725-9aa5-c985e4f78c39-1",
+      "payload": {
+        "note": "Logged in Control Tower (120 cases COPY-20LB)",
+        "progress_pct": 35
+      },
+      "prev_hash": "GENESIS",
+      "event_hash": "d890c2b1c5f4e50dc8d72b28589bf080c9815551e89c1e169a6deda262e66836"
+    },
+    {
+      "id": "75696b47-6c66-46df-a90f-4e8e7b160300",
+      "seq": 2,
+      "shipment_id": "eca20a5d-0e83-4725-9aa5-c985e4f78c39",
+      "shipment_seq": 2,
+      "event_type": "PACKED",
+      "channel": "OPERATOR",
+      "occurred_at": "2026-12-17T11:26:50.69+00:00",
+      "recorded_at": "2026-12-17T11:26:50.784056+00:00",
+      "lat": 13.0285,
+      "lng": 77.5197,
+      "location_name": "Peenya Warehouse, Bengaluru",
+      "status_after": "PACKED_AT_WAREHOUSE",
+      "is_late": false,
+      "source": "MANUAL",
+      "actor_label": "Open Board Operator",
+      "idempotency_key": "init-eca20a5d-0e83-4725-9aa5-c985e4f78c39-2",
+      "payload": {
+        "note": "Packed and staged at BLR",
+        "progress_pct": 35
+      },
+      "prev_hash": "d890c2b1c5f4e50dc8d72b28589bf080c9815551e89c1e169a6deda262e66836",
+      "event_hash": "f3bfe1329f5633fafedf819ebef887bae49eac5a615122c025c09c2476c7373d"
+    },
+    {
+      "id": "c11a9723-10c6-4a57-b157-21c418e74789",
+      "seq": 3,
+      "shipment_id": "eca20a5d-0e83-4725-9aa5-c985e4f78c39",
+      "shipment_seq": 3,
+      "event_type": "DISPATCHED",
+      "channel": "OPERATOR",
+      "occurred_at": "2026-12-17T11:26:50.879+00:00",
+      "recorded_at": "2026-12-17T11:26:50.982892+00:00",
+      "lat": 12.7141001882681,
+      "lng": 77.2676166494362,
+      "location_name": "NH-275",
+      "status_after": "IN_TRANSIT",
+      "is_late": false,
+      "source": "MANUAL",
+      "actor_label": "Open Board Operator",
+      "idempotency_key": "init-eca20a5d-0e83-4725-9aa5-c985e4f78c39-3",
+      "payload": {
+        "note": "Dispatched with KA-01-TRK-01 (35% route progress reported)",
+        "progress_pct": 35
+      },
+      "prev_hash": "f3bfe1329f5633fafedf819ebef887bae49eac5a615122c025c09c2476c7373d",
+      "event_hash": "3e4583da0461b054075b416a12dca2c1d0bbeca908752fc68f55eb5ebf34b599"
+    },
+    {
+      "id": "ecb466b7-1e08-497f-bc1e-ea849ce420d8",
+      "seq": 4,
+      "shipment_id": "eca20a5d-0e83-4725-9aa5-c985e4f78c39",
+      "shipment_seq": 4,
+      "event_type": "OUT_FOR_DELIVERY",
+      "channel": "GPS_TELEMETRY",
+      "occurred_at": "2026-12-17T16:22:57.815+00:00",
+      "recorded_at": "2026-12-17T16:22:58.365934+00:00",
+      "lat": 12.409866,
+      "lng": 76.768292,
+      "location_name": "NH-275",
+      "status_after": "OUT_FOR_DELIVERY",
+      "is_late": false,
+      "source": "MANUAL",
+      "actor_label": "Route Monitor",
+      "idempotency_key": "milestone-eca20a5d-0e83-4725-9aa5-c985e4f78c39-4",
+      "payload": {
+        "note": "Approaching Mysuru Branch",
+        "progress_pct": 85
+      },
+      "prev_hash": "3e4583da0461b054075b416a12dca2c1d0bbeca908752fc68f55eb5ebf34b599",
+      "event_hash": "b33df9d379b9cc13c93283a17234fb7f7a0f7a720b8d376cca8435c0bb0678de"
+    },
+    {
+      "id": "921db03c-ba37-4ab7-9e59-317bcdba8876",
+      "seq": 5,
+      "shipment_id": "eca20a5d-0e83-4725-9aa5-c985e4f78c39",
+      "shipment_seq": 5,
+      "event_type": "DELIVERED",
+      "channel": "GPS_TELEMETRY",
+      "occurred_at": "2026-12-17T16:24:03.815+00:00",
+      "recorded_at": "2026-12-17T16:24:04.25093+00:00",
+      "lat": 12.2958,
+      "lng": 76.6394,
+      "location_name": "Mysuru Branch",
+      "status_after": "DELIVERED",
+      "is_late": false,
+      "source": "MANUAL",
+      "actor_label": "Route Monitor",
+      "idempotency_key": "milestone-eca20a5d-0e83-4725-9aa5-c985e4f78c39-5",
+      "payload": {
+        "note": "Delivered at Mysuru Branch",
+        "progress_pct": 100
+      },
+      "prev_hash": "b33df9d379b9cc13c93283a17234fb7f7a0f7a720b8d376cca8435c0bb0678de",
+      "event_hash": "e464a701e219c68ee5720bf6366176da0116acf7d478b054067d618fd3137d2c"
+    }
+  ],
+  "inventory_levels": [
+    {
+      "id": "ef2d2b13-8c21-4aa1-bcb8-6f7b7c73af1f",
+      "location_id": "hub-blr",
+      "product_sku": "COPY-20LB",
+      "on_hand_cases": 180,
+      "reserved_cases": 0,
+      "daily_demand_cases": 25.0,
+      "demand_std_cases": 5.0,
+      "safety_stock_cases": 50,
+      "lead_time_hours": 18,
+      "target_stock_cases": 300,
+      "source_location_id": "hub-ecp",
+      "updated_at": "2026-12-17T11:28:01.327547+00:00"
+    }
+  ],
+  "alerts": [],
+  "restock_orders": [],
+  "rejected_events": []
+}

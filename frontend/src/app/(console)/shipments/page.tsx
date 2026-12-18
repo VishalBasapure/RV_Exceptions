@@ -1,18 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
-import { api } from "@/lib/api";
+import { useSupplyChain } from "@/components/Providers";
 import { formatRelativeMinutes, formatSignalAge, priorityBadgeStyle, statusColor } from "@/lib/format";
 import { HealthPill } from "@/components/HealthPill";
 import { SourceBadge } from "@/components/SourceBadge";
+import { InfoEye } from "@/components/InfoEye";
 import { DispatchModal } from "@/components/DispatchModal";
 import { Plus, Search } from "lucide-react";
 
 export default function ShipmentsBoardPage() {
   const router = useRouter();
+  const { state, scopedShipments } = useSupplyChain();
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("");
   const [health, setHealth] = useState("");
@@ -20,24 +21,28 @@ export default function ShipmentsBoardPage() {
   const [source, setSource] = useState("");
   const [dispatchOpen, setDispatchOpen] = useState(false);
 
-  const { data: shipments = [], isLoading } = useQuery({
-    queryKey: ["shipments", { q, status, health, priority, source }],
-    queryFn: () =>
-      api.getShipments({
-        q: q || undefined,
-        status: status || undefined,
-        health: health || undefined,
-        priority: priority || undefined,
-        source: source || undefined,
-      }),
-  });
+  const isLoading = false;
+  const shipments = useMemo(() => {
+    let list = scopedShipments;
+    if (q) {
+      const needle = q.toLowerCase();
+      list = list.filter(
+        (s) =>
+          s.tracking_code.toLowerCase().includes(needle) ||
+          s.product_sku.toLowerCase().includes(needle) ||
+          s.origin_code.toLowerCase().includes(needle) ||
+          s.destination_code.toLowerCase().includes(needle) ||
+          (s.truck_code ?? "").toLowerCase().includes(needle)
+      );
+    }
+    if (status) list = list.filter((s) => s.current_status === status);
+    if (health) list = list.filter((s) => s.health_band === health);
+    if (priority) list = list.filter((s) => s.priority === priority);
+    if (source) list = list.filter((s) => s.data_source === source);
+    return list;
+  }, [scopedShipments, q, status, health, priority, source]);
 
-  const { data: simStatus } = useQuery({
-    queryKey: ["sim", "status"],
-    queryFn: () => api.getSimStatus(),
-  });
-
-  const clockNow = simStatus?.sim_now ?? new Date().toISOString();
+  const clockNow = state.simStatus.sim_now;
 
   return (
     <div className="space-y-4">
@@ -110,7 +115,6 @@ export default function ShipmentsBoardPage() {
           className="rounded-lg border border-[#DCD0BA] bg-[#FAF7F0] px-2.5 py-2 text-[#15392D]"
         >
           <option value="">All Sources</option>
-          <option value="SIMULATED">SIMULATED</option>
           <option value="DEVICE">DEVICE (REAL GPS)</option>
           <option value="MANUAL">MANUAL</option>
           <option value="API">API</option>
@@ -134,10 +138,25 @@ export default function ShipmentsBoardPage() {
                   <th className="px-3.5 py-2.5">Cargo & Driver</th>
                   <th className="px-3.5 py-2.5">Priority</th>
                   <th className="px-3.5 py-2.5">Display Status</th>
-                  <th className="px-3.5 py-2.5">Health</th>
-                  <th className="px-3.5 py-2.5">SLA Risk</th>
+                  <th className="px-3.5 py-2.5">
+                    <span className="inline-flex items-center gap-1">
+                      Health
+                      <InfoEye title="Shipment Health" description="0-100 operational score factoring SLA buffer, route delays, and GPS freshness." />
+                    </span>
+                  </th>
+                  <th className="px-3.5 py-2.5">
+                    <span className="inline-flex items-center gap-1">
+                      SLA Risk
+                      <InfoEye title="SLA Risk" description="Estimated probability of missing the promised delivery window." />
+                    </span>
+                  </th>
                   <th className="px-3.5 py-2.5">ETA / Signal</th>
-                  <th className="px-3.5 py-2.5">Source</th>
+                  <th className="px-3.5 py-2.5">
+                    <span className="inline-flex items-center gap-1">
+                      Source
+                      <InfoEye title="Telemetry Origin" description="DEVICE = live mobile driver GPS; MANUAL = warehouse/operator milestone entry; API = external webhook." />
+                    </span>
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#DCD0BA]/70">

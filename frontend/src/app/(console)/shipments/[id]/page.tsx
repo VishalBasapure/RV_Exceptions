@@ -3,8 +3,8 @@
 import { use, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import QRCode from "qrcode";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import { useSupplyChain } from "@/components/Providers";
 import { formatRelativeMinutes, formatSignalAge, priorityBadgeStyle, statusColor } from "@/lib/format";
 import type { EventType, IntegrityResult, ShipmentEvent } from "@/types/domain";
 import { FleetMap } from "@/components/FleetMap";
@@ -12,6 +12,9 @@ import { HealthPill } from "@/components/HealthPill";
 import { SourceBadge } from "@/components/SourceBadge";
 import { Timeline } from "@/components/Timeline";
 import { AgentPanel } from "@/components/AgentPanel";
+import { ShipmentEvidencePanel } from "@/components/ShipmentEvidencePanel";
+import { InfoEye } from "@/components/InfoEye";
+import { useToast } from "@/components/Toast";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -24,30 +27,27 @@ import {
 
 export default function ShipmentDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const queryClient = useQueryClient();
+  const toast = useToast();
+  const { state, hydrated, ensureShipmentEvents } = useSupplyChain();
   const [integrity, setIntegrity] = useState<IntegrityResult | null>(null);
   const [qrUrl, setQrUrl] = useState<string>("");
   const [replayEvent, setReplayEvent] = useState<ShipmentEvent | null>(null);
   const [eventType, setEventType] = useState<EventType>("NOTE");
   const [note, setNote] = useState("");
-  const [actionBanner, setActionBanner] = useState<{ kind: "ok" | "dup" | "err"; text: string } | null>(null);
 
-  const { data: shipment, isLoading, isError } = useQuery({
-    queryKey: ["shipment", id],
-    queryFn: () => api.getShipment(id),
-  });
+  useEffect(() => {
+    if (id) {
+      void ensureShipmentEvents(id);
+    }
+  }, [id, ensureShipmentEvents]);
 
-  const { data: events = [] } = useQuery({
-    queryKey: ["shipment-events", id],
-    queryFn: () => api.getShipmentEvents(id),
-  });
+  const shipment = state.shipments.find((s) => s.id === id);
+  const events = state.eventsByShipment[id] ?? [];
+  const simStatus = state.simStatus;
+  const isLoading = !hydrated && !shipment;
+  const isError = hydrated && !shipment;
 
-  const { data: simStatus } = useQuery({
-    queryKey: ["sim", "status"],
-    queryFn: () => api.getSimStatus(),
-  });
-
-  const clockNow = simStatus?.sim_now ?? new Date().toISOString();
+  const clockNow = simStatus.sim_now;
 
   useEffect(() => {
     if (!shipment || typeof window === "undefined") return;
@@ -68,31 +68,30 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
 
   const handlePostEvent = async (custom?: { type: EventType; key?: string; note?: string }) => {
     if (!shipment) return;
-    setActionBanner(null);
     const chosenType = custom?.type ?? eventType;
+    const effectiveNote = (custom?.note ?? note).trim();
+    if (!custom && (chosenType === "EXCEPTION_RAISED" || chosenType === "CANCELLED") && effectiveNote.length < 3) {
+      toast.error(`Please enter a brief explanation note (>= 3 characters) before recording ${chosenType}.`);
+      return;
+    }
     const key = custom?.key ?? `ui-${shipment.id}-${Date.now()}`;
     try {
       const res = await api.postEvent(shipment.id, {
         event_type: chosenType,
         channel: chosenType === "EXCEPTION_RAISED" ? "INCIDENT_REPORT" : "OPERATOR",
-        occurred_at: shipment.sim_controlled ? clockNow : new Date().toISOString(),
+        occurred_at: new Date().toISOString(),
         exception_type: chosenType === "EXCEPTION_RAISED" ? "DELAY" : undefined,
-        note: custom?.note ?? (note || undefined),
+        note: effectiveNote || undefined,
         idempotency_key: key,
       });
       setNote("");
-      await queryClient.invalidateQueries();
       if (res.duplicate) {
-        setActionBanner({ kind: "dup", text: `200 Duplicate ignored (idempotency key ${key})` });
+        toast.info(`200 Duplicate ignored (idempotency key ${key})`);
       } else {
-        setActionBanner({ kind: "ok", text: `201 Recorded #${res.event.shipment_seq} ${res.event.event_type}` });
+        toast.success(`201 Recorded #${res.event.shipment_seq} ${res.event.event_type}`);
       }
     } catch (err) {
-      setActionBanner({
-        kind: "err",
-        text: err instanceof Error ? err.message : "Rejected event",
-      });
-      await queryClient.invalidateQueries();
+      toast.error(err instanceof Error ? err.message : "Rejected event");
     }
   };
 
@@ -246,20 +245,42 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
           </div>
 
           <div className="rounded-xl border border-[#DCD0BA] bg-[#F7F2E8] p-4 text-xs">
-            <div className="font-semibold tracking-wider text-[#15392D] uppercase">Record Audit Event</div>
-            {actionBanner ? (
-              <div
-                className={`mt-2 rounded-lg border px-3 py-2 font-medium ${
-                  actionBanner.kind === "ok"
-                    ? "border-[#C5D4B4] bg-[#DFE8D3] text-[#1D4A35]"
-                    : actionBanner.kind === "dup"
-                    ? "border-[#DFC99B] bg-[#F5E9CE] text-[#9A6312]"
-                    : "border-[#F3C0B8] bg-[#FBEAE6] text-[#C9331E]"
-                }`}
-              >
-                {actionBanner.text}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 font-semibold tracking-wider text-[#15392D] uppercase">
+                <span>Fulfillment Stage & Record Event</span>
+                <InfoEye
+                  title="Fulfillment Workflow"
+                  description="Managers dispatch as Order Placed -> Warehouse Staff marks Packed at Warehouse & Shipped -> Driver streams GPS In Transit -> Out for Delivery -> Delivered."
+                />
               </div>
-            ) : null}
+              {shipment.current_status === "ORDER_PLACED" ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    void handlePostEvent({
+                      type: "PACKED",
+                      note: note.trim() || "Picked, scanned & packed at warehouse",
+                    })
+                  }
+                  className="rounded-lg bg-[#1D4A35] px-3 py-1.5 font-semibold text-[#EEE5D4] hover:bg-[#15392D]"
+                >
+                  Mark Packed at Warehouse
+                </button>
+              ) : shipment.current_status === "PACKED_AT_WAREHOUSE" ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    void handlePostEvent({
+                      type: "DISPATCHED",
+                      note: note.trim() || "Handed off to driver & shipped",
+                    })
+                  }
+                  className="rounded-lg bg-[#1D4A35] px-3 py-1.5 font-semibold text-[#EEE5D4] hover:bg-[#15392D]"
+                >
+                  Shipped / Hand Off to Driver
+                </button>
+              ) : null}
+            </div>
             <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
               <select
                 value={eventType}
@@ -363,6 +384,18 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
             replayOverride={replayOverride}
           />
           <Timeline events={events} onReplayStep={handleReplayStep} />
+          <ShipmentEvidencePanel
+            shipmentId={shipment.id}
+            allowedUploadTypes={
+              state.saasContext?.membership?.role === "INVENTORY_STAFF"
+                ? ["PACKING"]
+                : state.saasContext?.membership?.role === "OWNER" ||
+                    state.saasContext?.membership?.role === "ADMIN" ||
+                    state.saasContext?.membership?.role === "MANAGER"
+                  ? ["PACKING", "PICKUP", "DELIVERY"]
+                  : []
+            }
+          />
         </div>
       </div>
     </div>

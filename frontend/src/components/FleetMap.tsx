@@ -7,7 +7,7 @@ const FleetMapClient = dynamic(() => import("./FleetMapClient").then((m) => m.Fl
   ssr: false,
   loading: () => (
     <div className="flex h-[360px] w-full animate-pulse items-center justify-center rounded-xl border border-[#DCD0BA] bg-[#EAE2D2] text-xs text-[#5C7065]">
-      Loading Bengaluru & Karnataka Corridor Map...
+      Loading Live Fleet GPS Map...
     </div>
   ),
 });

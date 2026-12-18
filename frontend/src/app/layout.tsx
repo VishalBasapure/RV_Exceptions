@@ -16,8 +16,8 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "SuppyKodi · Supply Chain Control Tower",
-  description: "Enterprise real-time shipment tracking & audit control tower",
+  title: "No Cap Delivery · Supply Chain Control Tower",
+  description: "Multi-tenant real-time shipment tracking, inventory forecasting & audit control tower",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
