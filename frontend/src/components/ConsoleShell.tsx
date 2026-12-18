@@ -465,54 +465,6 @@ export function ConsoleShell({
                 </span>
               </form>
 
-              <button
-                type="button"
-                onClick={() => void flushSyncNow()}
-                title={syncHealth.lastError ?? "Cache sync status — click to sync pending updates"}
-                className={`hidden items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition-colors md:inline-flex ${
-                  syncHealth.status === "ERROR" || syncHealth.status === "OFFLINE"
-                    ? "border-[#F3C0B8] bg-[#FBEAE6] text-[#C9331E]"
-                    : syncHealth.pendingCount > 0 || syncHealth.status === "SYNCING"
-                      ? "border-[#DFC99B] bg-[#F5E9CE] text-[#9A6312]"
-                      : "border-[#DCD0BA] bg-[#F8F4EC] text-[#1D4A35]"
-                }`}
-              >
-                {syncHealth.status === "OFFLINE" ? (
-                  <CloudOff className="h-3 w-3" />
-                ) : syncHealth.status === "SYNCING" ? (
-                  <RefreshCw className="h-3 w-3 animate-spin" />
-                ) : (
-                  <CheckCircle2 className="h-3 w-3" />
-                )}
-                <span>
-                  {syncHealth.status === "OFFLINE"
-                    ? `Offline cache (${syncHealth.pendingCount})`
-                    : syncHealth.status === "SYNCING"
-                      ? `Syncing (${syncHealth.pendingCount})`
-                      : syncHealth.status === "ERROR"
-                        ? `Queued (${syncHealth.pendingCount})`
-                        : syncHealth.pendingCount > 0
-                          ? `Cached (${syncHealth.pendingCount})`
-                          : "Synced"}
-                </span>
-              </button>
-
-              {simStatus ? (
-                <div className="hidden items-center gap-1.5 rounded-lg border border-[#DCD0BA] bg-[#F8F4EC] px-2.5 py-1 text-xs lg:flex">
-                  <Clock className="h-3.5 w-3.5 text-[#5C7065]" />
-                  <span className="font-mono-num font-medium text-[#15392D]">{formatUtcTime(simStatus.sim_now)}</span>
-                  <span className="font-mono-num text-[11px] text-[#5C7065]">{simStatus.speed}x</span>
-                  <button
-                    type="button"
-                    onClick={handleToggleSim}
-                    className="rounded border border-[#DCD0BA] bg-[#EEE5D4] p-1 text-[#1D4A35] hover:bg-[#DFE8D3]"
-                    title={simStatus.running ? "Pause simulation" : "Play simulation"}
-                  >
-                    {simStatus.running ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
-                  </button>
-                </div>
-              ) : null}
-
               <Link
                 href="/alerts"
                 className="relative rounded-lg border border-[#DCD0BA] bg-[#F8F4EC] p-2 text-[#15392D] hover:bg-[#FAF7F0]"
@@ -523,17 +475,6 @@ export function ConsoleShell({
                   <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[#F2462E]" />
                 ) : null}
               </Link>
-
-              {canDispatch ? (
-                <button
-                  type="button"
-                  onClick={() => setDispatchOpen(true)}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#1D4A35] px-3 py-1.5 text-xs font-semibold text-[#EEE5D4] shadow-xs hover:bg-[#15392D]"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  Dispatch
-                </button>
-              ) : null}
 
               <div ref={profileMenuRef} className="relative">
                 <button
@@ -620,14 +561,6 @@ export function ConsoleShell({
             );
           })}
       </nav>
-
-      {canDispatch ? (
-        <DispatchModal
-          open={dispatchOpen}
-          onClose={() => setDispatchOpen(false)}
-          onCreated={(id) => router.push(`/shipments/${id}`)}
-        />
-      ) : null}
     </div>
   );
 }

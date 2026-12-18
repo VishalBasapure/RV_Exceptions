@@ -1,0 +1,13 @@
+sku_code,name,category,unit,case_weight_kg,barcode,purchase_price,selling_price,reorder_level
+PAPER-A4-75,JK Copier A4 Paper 75 GSM (500 Sheets),Paper,Reams,2.5,8901234567001,185,240,60
+PAPER-A4-80,TNPL Spectrum A4 Paper 80 GSM (500 Sheets),Paper,Reams,2.6,8901234567002,215,280,50
+PAPER-A3-80,A3 Copier Paper 80 GSM (500 Sheets),Paper,Reams,5.0,8901234567003,410,520,25
+PAPER-LEGAL-75,Legal Size Copy Paper 75 GSM (500 Sheets),Paper,Reams,2.9,8901234567004,225,290,35
+BOX-CORR-S,Small 3-Ply Corrugated Carton (12x10x8 in),Packaging,Boxes,0.7,8901234567005,22,34,150
+BOX-CORR-M,Medium 5-Ply Corrugated Carton (18x14x12 in),Packaging,Boxes,1.2,8901234567006,38,56,120
+BOX-CORR-L,Large Heavy-Duty Master Carton (24x18x16 in),Packaging,Boxes,1.9,8901234567007,64,92,80
+TAPE-BOPP-48,BOPP Transparent Packing Tape 48mm x 65m (Pack of 6),Packaging,Packs,0.8,8901234567008,145,210,75
+WRAP-STRETCH-500,LLDPE Pallet Stretch Film Roll 500mm x 300m,Packaging,Packs,2.4,8901234567009,390,510,40
+LABEL-TH-4X6,Direct Thermal Shipping Labels 4x6 in (500 Labels),Labels,Packs,0.9,8901234567010,260,340,45
+POUCH-DOC-A5,Self-Adhesive Shipping POD Document Pouches A5 (100 Pack),Labels,Packs,0.5,8901234567011,165,230,50
+BUBBLE-WRAP-100,Air Bubble Protective Roll 1m x 50m (100 GSM),Packaging,Packs,3.2,8901234567012,680,890,20
