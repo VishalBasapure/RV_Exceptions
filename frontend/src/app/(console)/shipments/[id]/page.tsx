@@ -12,6 +12,7 @@ import { HealthPill } from "@/components/HealthPill";
 import { SourceBadge } from "@/components/SourceBadge";
 import { Timeline } from "@/components/Timeline";
 import { AgentPanel } from "@/components/AgentPanel";
+import { ShipmentMlCard } from "@/components/ShipmentMlCard";
 import { ShipmentEvidencePanel } from "@/components/ShipmentEvidencePanel";
 import { InfoEye } from "@/components/InfoEye";
 import { useToast } from "@/components/Toast";
@@ -210,6 +211,8 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
               </div>
             </div>
           </div>
+
+          <ShipmentMlCard shipment={shipment} />
 
           <AgentPanel shipmentId={shipment.id} trackingCode={shipment.tracking_code} />
 

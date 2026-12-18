@@ -11,7 +11,7 @@ from app.config import get_settings
 from app.db import get_db
 from app.models import Shipment, User
 from app.security import get_current_user, require_role
-from app.services.agent import agent_enabled, chat, explain_shipment, proposals
+from app.services.agent import agent_enabled, analyze_stateless_snapshot, chat, explain_shipment, proposals
 from app.services.agent.tools import ToolError
 from app.services.broker import broker
 from app.services.clock import clock_for
@@ -34,6 +34,27 @@ class ChatRequest(BaseModel):
 
 class ApproveRequest(BaseModel):
     message: str | None = Field(default=None, max_length=1200)  # operator may edit the AI draft
+
+
+class StatelessSnapshotRequest(BaseModel):
+    shipment: dict[str, Any]
+    events: list[dict[str, Any]] = Field(default_factory=list)
+    destination_inventory: dict[str, Any] | None = None
+    warehouses: list[dict[str, Any]] = Field(default_factory=list)
+    question: str | None = Field(default=None, max_length=2000)
+    history: list[ChatTurn] = Field(default_factory=list, max_length=12)
+
+
+@router.post("/analyze-snapshot")
+def agent_analyze_snapshot(body: StatelessSnapshotRequest) -> dict[str, Any]:
+    return analyze_stateless_snapshot(
+        shipment=body.shipment,
+        events=body.events,
+        destination_inventory=body.destination_inventory,
+        warehouses=body.warehouses,
+        question=body.question,
+        history=[t.model_dump() for t in body.history],
+    )
 
 
 @router.get("/status")

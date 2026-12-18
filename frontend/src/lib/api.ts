@@ -10,24 +10,37 @@ import type {
   IntegrityResult,
   InventoryForecastSummary,
   InventoryProjection,
+  MlEtaPrediction,
+  MlModelMetrics,
   OverviewStats,
   PostEventInput,
   Priority,
   RejectedEvent,
+  RouteOptimizationNode,
+  RouteOptimizationResult,
   Shipment,
   ShipmentEvent,
   SimStatus,
+  SmartWarehousePlan,
   SupabaseSchemaStatus,
   SustainabilityStats,
   TickerItem,
+  TrafficLevel,
   UpdateDeliveryProgressInput,
   UpsertInventoryInput,
   User,
   Vehicle,
+  WeatherCondition,
 } from "@/types/domain";
 import { mockEngine } from "./mockEngine";
 import { HUB_LOCATIONS } from "./mockData";
 import { supabaseStore } from "./supabaseStore";
+import {
+  FALLBACK_ML_METRICS,
+  fallbackPredictEta,
+  fallbackRecommendRoutes,
+  fallbackSmartWarehousePlan,
+} from "./mlFallback";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api";
 const HAS_SUPABASE_ENV = Boolean(
@@ -438,6 +451,130 @@ export const api = {
 
   async rejectProposal(id: string): Promise<AgentProposal> {
     return request<AgentProposal>(`/agent/proposals/${encodeURIComponent(id)}/reject`, { method: "POST" });
+  },
+
+  async analyzeShipmentSnapshot(payload: {
+    shipment: Shipment;
+    events?: ShipmentEvent[];
+    destination_inventory?: InventoryProjection | null;
+    warehouses?: RouteOptimizationNode[];
+    question?: string;
+    history?: AgentChatTurn[];
+  }): Promise<AgentResponse> {
+    try {
+      return await request<AgentResponse>("/agent/analyze-snapshot", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+    } catch {
+      const ml = fallbackPredictEta({
+        planned_distance_km: payload.shipment.planned_distance_km,
+        route_progress_km: payload.shipment.route_progress_km,
+        weight_kg: payload.shipment.weight_kg,
+        corridor_label: payload.shipment.corridor_label,
+        current_speed_kmh: payload.shipment.speed_kmh,
+        signal_lost: payload.shipment.signal_lost,
+        exception_type: payload.shipment.exception_type,
+      });
+      return {
+        answer: `**Status:** ${payload.shipment.display_status} · Est. ETA **${ml.predicted_eta_minutes} min** (range ${ml.optimistic_eta_minutes}–${ml.pessimistic_eta_minutes} min) · ML delay risk ${ml.ml_delay_risk_pct}%\n\n**Why:**\n- ${payload.shipment.why_late_summary ?? "Corridor operating within expected range."}\n\n**Next step:** ${payload.shipment.recommended_action ?? "Continue live GPS & inventory monitoring."}`,
+        mode: "fallback",
+        model: "XGBoost mirror",
+        tool_calls: [
+          {
+            tool: "predict_eta_ml",
+            args: { shipment: payload.shipment.tracking_code },
+            summary: `ETA ${ml.predicted_eta_minutes}m · risk ${ml.ml_delay_risk_pct}%`,
+            ok: true,
+            ms: 2,
+          },
+        ],
+        proposals: [],
+        notice: "Backend API offline — start FastAPI on port 8000 for live Gemini 2.5 Flash-Lite + trained XGBoost.",
+      };
+    }
+  },
+
+  // ---------------------------------------------------------------- Checkpoint 4: XGBoost ML & NetworkX Optimizer
+  async getMlMetrics(): Promise<MlModelMetrics> {
+    try {
+      return await request<MlModelMetrics>("/ml/metrics");
+    } catch {
+      return FALLBACK_ML_METRICS;
+    }
+  },
+
+  async retrainMlModels(): Promise<MlModelMetrics> {
+    return request<MlModelMetrics>("/ml/retrain", { method: "POST" });
+  },
+
+  async predictShipmentEta(input: {
+    shipment_id?: string;
+    planned_distance_km: number;
+    remaining_km?: number;
+    route_progress_km?: number;
+    weight_kg?: number;
+    quantity_cases?: number;
+    priority?: string;
+    transport_mode?: string;
+    corridor_label?: string | null;
+    current_speed_kmh?: number | null;
+    deviation_km?: number;
+    signal_lost?: boolean;
+    exception_type?: string | null;
+    traffic_level?: TrafficLevel;
+    weather?: WeatherCondition;
+  }): Promise<MlEtaPrediction> {
+    try {
+      return await request<MlEtaPrediction>("/ml/eta", {
+        method: "POST",
+        body: JSON.stringify(input),
+      });
+    } catch {
+      return fallbackPredictEta(input);
+    }
+  },
+
+  async recommendRoutes(input: {
+    origin_code: string;
+    destination_code: string;
+    origin_coords?: { name?: string; lat: number; lng: number } | null;
+    destination_coords?: { name?: string; lat: number; lng: number } | null;
+    custom_nodes?: RouteOptimizationNode[];
+    failed_nodes?: string[];
+    blocked_corridors?: string[];
+    weight_kg?: number;
+    quantity_cases?: number;
+    priority?: string;
+    transport_mode?: string;
+    traffic_level?: TrafficLevel;
+    weather?: WeatherCondition;
+  }): Promise<RouteOptimizationResult> {
+    try {
+      return await request<RouteOptimizationResult>("/ml/routes", {
+        method: "POST",
+        body: JSON.stringify(input),
+      });
+    } catch {
+      return fallbackRecommendRoutes(input);
+    }
+  },
+
+  async getSmartWarehousePlan(input: {
+    inventory_items: InventoryProjection[];
+    warehouses: RouteOptimizationNode[];
+    failed_nodes?: string[];
+    traffic_level?: TrafficLevel;
+    weather?: WeatherCondition;
+  }): Promise<SmartWarehousePlan> {
+    try {
+      return await request<SmartWarehousePlan>("/ml/smart-warehouse", {
+        method: "POST",
+        body: JSON.stringify(input),
+      });
+    } catch {
+      return fallbackSmartWarehousePlan(input);
+    }
   },
 };
 

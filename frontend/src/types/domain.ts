@@ -844,3 +844,172 @@ export interface ShipmentEvidence {
   captured_at: string;
   uploaded_at: string;
 }
+
+// ---------------------------------------------------------------- Checkpoint 4: XGBoost ML & NetworkX Optimizer
+
+export type TrafficLevel = "LOW" | "MODERATE" | "HIGH";
+export type WeatherCondition = "CLEAR" | "RAIN" | "STORM";
+
+export interface MlFeatureImportance {
+  feature: string;
+  importance: number;
+}
+
+export interface MlModelMetrics {
+  trained_at: string;
+  dataset_path: string;
+  dataset_rows: number;
+  train_rows: number;
+  test_rows: number;
+  features_count: number;
+  feature_names: string[];
+  eta_model: {
+    algorithm: string;
+    n_estimators: number;
+    max_depth: number;
+    mae_minutes: number;
+    rmse_minutes: number;
+    r2_score: number;
+    baseline_naive_mae_minutes: number;
+    baseline_naive_rmse_minutes: number;
+    mae_improvement_vs_naive_pct: number;
+    top_features: MlFeatureImportance[];
+  };
+  route_risk_model: {
+    algorithm: string;
+    n_estimators: number;
+    max_depth: number;
+    roc_auc: number;
+    accuracy: number;
+    f1_score: number;
+    top_features: MlFeatureImportance[];
+  };
+}
+
+export interface MlEtaFactor {
+  factor: string;
+  impact_minutes: number;
+}
+
+export interface MlEtaPrediction {
+  predicted_eta_minutes: number;
+  optimistic_eta_minutes: number;
+  pessimistic_eta_minutes: number;
+  baseline_naive_minutes: number;
+  predicted_effective_speed_kmh: number;
+  ml_delay_risk_pct: number;
+  reliability_score: number;
+  route_type: string;
+  factors: MlEtaFactor[];
+  model: string;
+}
+
+export interface OptimizedRouteLeg {
+  from_code: string;
+  from_name: string;
+  to_code: string;
+  to_name: string;
+  corridor_label: string;
+  route_type: string;
+  distance_km: number;
+  eta_minutes: number;
+  delay_risk_pct: number;
+  co2_kg: number;
+  cost_inr: number;
+}
+
+export interface OptimizedRouteOption {
+  tag: string;
+  badges?: string[];
+  hops: string[];
+  hop_names: string[];
+  via_summary: string;
+  corridors_summary: string;
+  total_distance_km: number;
+  predicted_eta_minutes: number;
+  optimistic_eta_minutes: number;
+  pessimistic_eta_minutes: number;
+  delay_risk_pct: number;
+  reliability_score: number;
+  co2_kg: number;
+  cost_inr: number;
+  legs: OptimizedRouteLeg[];
+  waypoints: { lat: number; lng: number }[];
+}
+
+export interface RouteOptimizationNode {
+  id?: string | null;
+  code: string;
+  name: string;
+  kind: string;
+  lat: number;
+  lng: number;
+  failed?: boolean;
+}
+
+export interface RouteOptimizationResult {
+  origin: RouteOptimizationNode;
+  destination: RouteOptimizationNode;
+  reachable: boolean;
+  rerouted_due_to_disruption?: boolean;
+  failed_nodes: string[];
+  blocked_corridors: string[];
+  recommended: OptimizedRouteOption | null;
+  alternatives: OptimizedRouteOption[];
+  savings: {
+    time_saved_minutes: number;
+    co2_saved_kg: number;
+    cost_saved_inr: number;
+  };
+  network_nodes: RouteOptimizationNode[];
+  network_edges?: {
+    from: string;
+    to: string;
+    corridor_label: string;
+    distance_km: number;
+    eta_minutes: number;
+    delay_risk_pct: number;
+    co2_kg: number;
+  }[];
+  network_edges_count: number;
+}
+
+export interface SmartWarehouseDispatch {
+  location_id: string;
+  destination_code: string;
+  destination_name: string;
+  source_code: string;
+  source_name: string;
+  source_location_id?: string | null;
+  product_sku: string;
+  status_band: string;
+  available_cases: number;
+  hours_to_stockout: number;
+  stockout_risk_pct: number;
+  recommended_cases: number;
+  recommended_priority: Priority;
+  weight_kg: number;
+  will_prevent_stockout: boolean;
+  rerouted_around_failure: boolean;
+  optimal_route: OptimizedRouteOption;
+  alternative_routes: OptimizedRouteOption[];
+  savings: {
+    time_saved_minutes: number;
+    co2_saved_kg: number;
+    cost_saved_inr: number;
+  };
+}
+
+export interface SmartWarehousePlan {
+  monitored_nodes: number;
+  healthy_count: number;
+  at_risk_count: number;
+  failed_nodes: string[];
+  total_recommended_cases: number;
+  total_savings: {
+    time_saved_minutes: number;
+    co2_saved_kg: number;
+    cost_saved_inr: number;
+  };
+  dispatches: SmartWarehouseDispatch[];
+}

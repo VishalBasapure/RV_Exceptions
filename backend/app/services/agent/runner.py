@@ -24,15 +24,15 @@ SYSTEM_PROMPT = """You are MifflinOps Copilot, the AI operations agent inside a 
 
 Rules:
 1. Facts come ONLY from tool results. Never invent numbers, times, places, causes or names. If a tool lacks the fact, say you don't know.
-2. To explain a shipment: call get_shipment_status, then get_shipment_timeline. If it is late or at risk (sla_risk_pct >= 40 or delay_minutes > 0), also call check_inventory with its destination_code and the shipment's product_sku.
+2. To explain a shipment: call get_shipment_status, get_shipment_timeline, and predict_eta_ml (XGBoost ETA & delay risk). If it is late or at risk (sla_risk_pct >= 40 or delay_minutes > 0), also call check_inventory with its destination_code and product_sku, and call recommend_best_route for origin_code -> destination_code.
 3. If the shipment is late/at risk, call draft_customer_message with a short polite message containing the projected arrival. If inventory at the destination is LOW_STOCK, CRITICAL or OUT_OF_STOCK, also call propose_restock using recommended_restock_cases.
 4. You can NEVER execute actions yourself. Proposals wait for a human to click Approve. Say so.
 5. Reply in simple English an operations manager understands in 20 seconds. Format:
-   **Status:** one line (on time / at risk / late by X min, new ETA)
-   **Why:** 2-4 short bullets with the root cause, citing the evidence (speed, exception, GPS signal, timeline event)
-   **Impact:** stock / customer impact in 1-2 bullets (skip if none)
+   **Status:** one line (on time / at risk / late by X min, XGBoost ETA & range)
+   **Why:** 2-4 short bullets with the root cause, citing the evidence (speed, exception, GPS signal, XGBoost factors, timeline event)
+   **Route & Impact:** best route recommendation + stock/customer impact in 1-2 bullets
    **Next step:** what you proposed and that it awaits approval
-Keep it under 140 words. Use IST times exactly as given by tools."""
+Keep it under 155 words. Use IST times exactly as given by tools."""
 
 
 def _summarize_result(result: dict[str, Any]) -> str:
@@ -40,6 +40,10 @@ def _summarize_result(result: dict[str, Any]) -> str:
         return f"error: {result['error']}"
     if "proposal_id" in result:
         return f"proposal created ({result.get('status')})"
+    if "predicted_eta_minutes" in result:
+        return f"XGBoost ETA {result.get('predicted_eta_minutes')}m · ML risk {result.get('ml_delay_risk_pct')}%"
+    if "recommended_via" in result:
+        return f"best route {result.get('recommended_via')} ({result.get('eta_minutes')}m · {result.get('co2_kg')} kg CO2)"
     if "delay_minutes" in result:
         return f"{result.get('display_status')} · risk {result.get('sla_risk_pct')}% · delay {result.get('delay_minutes')} min"
     if "events" in result:
@@ -286,4 +290,186 @@ def chat(db: Session, message: str, shipment_ref: str | None = None, history: li
     return _finish(answer, trace, before, "fallback", None, "GEMINI_API_KEY not set.")
 
 
-__all__ = ["explain_shipment", "chat", "agent_enabled", "ToolError"]
+def analyze_stateless_snapshot(
+    *,
+    shipment: dict[str, Any],
+    events: list[dict[str, Any]] | None = None,
+    destination_inventory: dict[str, Any] | None = None,
+    warehouses: list[dict[str, Any]] | None = None,
+    question: str | None = None,
+    history: list[dict[str, str]] | None = None,
+) -> dict[str, Any]:
+    """Stateless Gemini Flash-Lite + XGBoost + NetworkX analyzer for Supabase / SaaS mode."""
+    import json as _json
+    from app.ml import predict_eta_and_risk
+    from app.services.optimizer import recommend_routes
+
+    t0 = time.perf_counter()
+    ml_res = predict_eta_and_risk(
+        planned_distance_km=float(shipment.get("planned_distance_km") or 50.0),
+        route_progress_km=float(shipment.get("route_progress_km") or 0.0),
+        weight_kg=float(shipment.get("weight_kg") or 950.0),
+        quantity_cases=int(shipment.get("quantity_cases") or 80),
+        priority=str(shipment.get("priority") or "STANDARD"),
+        transport_mode=str(shipment.get("transport_mode") or "ROAD"),
+        corridor_label=shipment.get("corridor_label"),
+        current_speed_kmh=float(shipment["speed_kmh"]) if shipment.get("speed_kmh") is not None else None,
+        deviation_km=float(shipment.get("deviation_km") or 0.0),
+        signal_lost=bool(shipment.get("signal_lost")),
+        exception_type=shipment.get("exception_type"),
+    )
+    t_ml = round((time.perf_counter() - t0) * 1000)
+
+    trace: list[dict[str, Any]] = [
+        {
+            "tool": "predict_eta_ml",
+            "args": {"shipment": shipment.get("tracking_code")},
+            "summary": _summarize_result(ml_res),
+            "ok": True,
+            "ms": t_ml,
+        }
+    ]
+
+    orig_code = str(shipment.get("origin_code") or "BLR")
+    dest_code = str(shipment.get("destination_code") or "MYS")
+    route_res: dict[str, Any] | None = None
+    if orig_code != dest_code:
+        t1 = time.perf_counter()
+        try:
+            plan = recommend_routes(
+                origin_code=orig_code,
+                destination_code=dest_code,
+                custom_nodes=warehouses or [],
+                weight_kg=float(shipment.get("weight_kg") or 950.0),
+                quantity_cases=int(shipment.get("quantity_cases") or 80),
+                priority=str(shipment.get("priority") or "STANDARD"),
+                transport_mode=str(shipment.get("transport_mode") or "ROAD"),
+                k_paths=3,
+            )
+            rec = plan.get("recommended") or {}
+            route_res = {
+                "recommended_via": rec.get("via_summary"),
+                "corridors": rec.get("corridors_summary"),
+                "eta_minutes": rec.get("predicted_eta_minutes"),
+                "co2_kg": rec.get("co2_kg"),
+                "delay_risk_pct": rec.get("delay_risk_pct"),
+                "savings": plan.get("savings"),
+            }
+            trace.append(
+                {
+                    "tool": "recommend_best_route",
+                    "args": {"origin_code": orig_code, "destination_code": dest_code},
+                    "summary": _summarize_result(route_res),
+                    "ok": True,
+                    "ms": round((time.perf_counter() - t1) * 1000),
+                }
+            )
+        except ValueError:
+            route_res = None
+
+    if destination_inventory:
+        trace.append(
+            {
+                "tool": "check_inventory",
+                "args": {"location_code": dest_code, "sku": shipment.get("product_sku")},
+                "summary": f"{destination_inventory.get('product_sku')} {destination_inventory.get('status_band')} · {destination_inventory.get('days_of_supply')} days left",
+                "ok": True,
+                "ms": 1,
+            }
+        )
+
+    facts_bundle = {
+        "shipment": {
+            "tracking_code": shipment.get("tracking_code"),
+            "route": f"{shipment.get('origin_name')} ({orig_code}) -> {shipment.get('destination_name')} ({dest_code})",
+            "status": shipment.get("current_status"),
+            "display_status": shipment.get("display_status"),
+            "speed_kmh": shipment.get("speed_kmh"),
+            "progress_km": f"{shipment.get('route_progress_km')}/{shipment.get('planned_distance_km')} km",
+            "sla_risk_pct": shipment.get("sla_risk_pct"),
+            "exception_type": shipment.get("exception_type"),
+            "signal_lost": shipment.get("signal_lost"),
+            "why_late_summary": shipment.get("why_late_summary"),
+        },
+        "xgboost_eta": ml_res,
+        "networkx_best_route": route_res,
+        "destination_inventory": destination_inventory,
+        "recent_events": (events or [])[-6:],
+    }
+
+    if agent_enabled():
+        try:
+            from google import genai
+            from google.genai import types
+
+            settings = get_settings()
+            client = genai.Client(api_key=settings.gemini_api_key)
+            candidates = []
+            for m in (settings.gemini_model, settings.gemini_fallback_model, "gemini-2.5-flash-lite", "gemini-2.0-flash-lite"):
+                if m and m not in candidates:
+                    candidates.append(m)
+
+            user_q = (question or "").strip() or f"Explain shipment {shipment.get('tracking_code')}: why is it at risk/late, XGBoost ETA, best route, and inventory impact."
+            prompt = f"Grounded live operational facts JSON:\n{_json.dumps(facts_bundle, default=str)}\n\nUser request: {user_q}"
+            contents: list[Any] = []
+            for turn in (history or [])[-6:]:
+                role = "model" if turn.get("role") in {"assistant", "model"} else "user"
+                if turn.get("text"):
+                    contents.append(types.Content(role=role, parts=[types.Part.from_text(text=turn["text"][:1500])]))
+            contents.append(types.Content(role="user", parts=[types.Part.from_text(text=prompt)]))
+
+            for model in candidates:
+                try:
+                    resp = client.models.generate_content(
+                        model=model,
+                        contents=contents,
+                        config=types.GenerateContentConfig(system_instruction=SYSTEM_PROMPT, temperature=0.2),
+                    )
+                    if resp.text:
+                        return {
+                            "answer": resp.text.strip(),
+                            "mode": "gemini",
+                            "model": model,
+                            "tool_calls": trace,
+                            "proposals": [],
+                            "notice": None,
+                        }
+                except Exception as inner_exc:
+                    if not any(c in str(inner_exc) for c in ("NOT_FOUND", "404", "RESOURCE_EXHAUSTED", "429", "503")):
+                        raise
+        except Exception as exc:
+            log.warning("Stateless Gemini failed, using ML fallback: %s", exc)
+
+    # Rule + XGBoost + NetworkX fallback when Gemini key is unset or offline
+    eta_m = ml_res["predicted_eta_minutes"]
+    opt_m = ml_res["optimistic_eta_minutes"]
+    pess_m = ml_res["pessimistic_eta_minutes"]
+    factors = [f"{f['factor']} (+{f['impact_minutes']}m)" for f in ml_res.get("factors", [])[:3]]
+    why_bullets = factors or [shipment.get("why_late_summary") or "Tracking within normal corridor parameters."]
+    route_line = (
+        f"Optimal path **{route_res['recommended_via']}** ({route_res['eta_minutes']} min · {route_res['co2_kg']} kg CO2e)."
+        if route_res and route_res.get("recommended_via")
+        else "Direct corridor active."
+    )
+    inv_line = ""
+    if destination_inventory:
+        inv_line = (
+            f"\n- Destination stock ({destination_inventory.get('product_sku')}): "
+            f"{destination_inventory.get('available_cases')} cases ({destination_inventory.get('status_band')})."
+        )
+    ans = (
+        f"**Status:** {shipment.get('display_status')} · XGBoost ETA **{eta_m} min** (range {opt_m}–{pess_m} min) · ML delay risk {ml_res['ml_delay_risk_pct']}%\n\n"
+        f"**Why:**\n" + "\n".join(f"- {b}" for b in why_bullets) + "\n\n"
+        f"**Route & Impact:**\n- {route_line}{inv_line}"
+    )
+    return {
+        "answer": ans,
+        "mode": "fallback",
+        "model": "XGBoost + NetworkX",
+        "tool_calls": trace,
+        "proposals": [],
+        "notice": None if agent_enabled() else "GEMINI_API_KEY not set — showing live XGBoost + NetworkX analysis.",
+    }
+
+
+__all__ = ["explain_shipment", "chat", "analyze_stateless_snapshot", "agent_enabled", "ToolError"]

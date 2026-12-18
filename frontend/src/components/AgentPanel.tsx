@@ -3,7 +3,8 @@
 import { Fragment, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bot, Check, Loader2, Mail, PackagePlus, Send, Sparkles, Wrench, X } from "lucide-react";
-import { api } from "@/lib/api";
+import { api, IS_MOCK_MODE, IS_SUPABASE_MODE } from "@/lib/api";
+import { useSupplyChain } from "@/components/Providers";
 import type { AgentChatTurn, AgentProposal, AgentResponse } from "@/types/domain";
 
 /** Tiny safe markdown: **bold**, "- " bullets, blank-line paragraphs. No HTML injection. */
@@ -140,12 +141,23 @@ function ProposalCard({ p, onDone }: { p: AgentProposal; onDone: (msg: string) =
 
 export function AgentPanel({ shipmentId, trackingCode }: { shipmentId: string; trackingCode: string }) {
   const queryClient = useQueryClient();
+  const { state, scopedInventory, scopedWarehouses, executeRestock } = useSupplyChain();
   const [loading, setLoading] = useState(false);
   const [res, setRes] = useState<AgentResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [history, setHistory] = useState<AgentChatTurn[]>([]);
   const [input, setInput] = useState("");
   const [banner, setBanner] = useState<string | null>(null);
+  const [approvingRestock, setApprovingRestock] = useState(false);
+
+  const shipment = state.shipments.find((s) => s.id === shipmentId);
+  const destInv = shipment
+    ? scopedInventory.find(
+        (inv) =>
+          (inv.location_id === shipment.destination_id || inv.location_code === shipment.destination_code) &&
+          inv.product_sku === shipment.product_sku
+      ) ?? null
+    : null;
 
   const { data: pending = [], refetch } = useQuery({
     queryKey: ["agent-proposals", shipmentId],
@@ -157,9 +169,29 @@ export function AgentPanel({ shipmentId, trackingCode }: { shipmentId: string; t
     setError(null);
     setBanner(null);
     try {
-      const out = question
-        ? await api.agentChat(question, shipmentId, history)
-        : await api.explainShipment(shipmentId);
+      let out: AgentResponse;
+      if ((IS_SUPABASE_MODE || IS_MOCK_MODE) && shipment) {
+        const whNodes = scopedWarehouses.map((w) => ({
+          id: w.legacy_location_id ?? w.id,
+          code: w.code,
+          name: w.name,
+          kind: w.warehouse_type,
+          lat: w.lat,
+          lng: w.lng,
+        }));
+        out = await api.analyzeShipmentSnapshot({
+          shipment,
+          events: state.eventsByShipment[shipmentId] ?? [],
+          destination_inventory: destInv,
+          warehouses: whNodes,
+          question,
+          history,
+        });
+      } else {
+        out = question
+          ? await api.agentChat(question, shipmentId, history)
+          : await api.explainShipment(shipmentId);
+      }
       setRes(out);
       setHistory((h) => [
         ...h,
@@ -238,6 +270,42 @@ export function AgentPanel({ shipmentId, trackingCode }: { shipmentId: string; t
           {pending.map((p) => (
             <ProposalCard key={p.id} p={p} onDone={onProposalDone} />
           ))}
+        </div>
+      ) : res && (IS_SUPABASE_MODE || IS_MOCK_MODE) && destInv && destInv.status_band !== "HEALTHY" ? (
+        <div className="mt-3 rounded-lg border border-[#DCD0BA] bg-[#FAF7F0] p-3">
+          <div className="flex items-center gap-2 font-semibold text-[#15392D]">
+            <PackagePlus className="h-4 w-4 text-[#1D4A35]" />
+            <span className="flex-1">
+              Restock {Math.max(20, destInv.recommended_cases || 40)} cases of {destInv.product_sku} to{" "}
+              {destInv.location_name}
+            </span>
+            <span className="rounded-full border border-[#DFC99B] bg-[#F5E9CE] px-2 py-0.5 text-[10px] font-semibold text-[#9A6312]">
+              Needs approval
+            </span>
+          </div>
+          <p className="mt-1 text-[#5C7065]">{destInv.rationale}</p>
+          <div className="mt-2">
+            <button
+              type="button"
+              disabled={approvingRestock}
+              onClick={async () => {
+                setApprovingRestock(true);
+                try {
+                  const cases = Math.max(20, destInv.recommended_cases || 40);
+                  const r = await executeRestock(destInv.location_id, destInv.product_sku, cases, "CRITICAL");
+                  setBanner(`✅ Restock approved & dispatched (${r.tracking_code ?? r.status})`);
+                } catch (err) {
+                  setError(err instanceof Error ? err.message : "Restock failed");
+                } finally {
+                  setApprovingRestock(false);
+                }
+              }}
+              className="inline-flex items-center gap-1 rounded-md bg-[#1D4A35] px-3 py-1.5 font-semibold text-[#EEE5D4] hover:bg-[#15392D] disabled:opacity-60"
+            >
+              {approvingRestock ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+              Approve Restock
+            </button>
+          </div>
         </div>
       ) : null}
 

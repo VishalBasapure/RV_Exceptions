@@ -1,0 +1,117 @@
+{
+  "trained_at": "2026-12-18T05:22:14.871548+00:00",
+  "dataset_path": "synthetic_trips.csv",
+  "dataset_rows": 6000,
+  "train_rows": 4800,
+  "test_rows": 1200,
+  "features_count": 18,
+  "feature_names": [
+    "planned_distance_km",
+    "remaining_km",
+    "progress_ratio",
+    "physics_base_minutes",
+    "route_type_code",
+    "weight_kg",
+    "quantity_cases",
+    "priority_code",
+    "transport_mode_code",
+    "current_speed_kmh",
+    "deviation_km",
+    "signal_lost",
+    "exception_code",
+    "hour_of_day",
+    "is_peak_hour",
+    "is_weekend",
+    "traffic_code",
+    "weather_code"
+  ],
+  "eta_model": {
+    "algorithm": "XGBoost Regressor (XGBRegressor)",
+    "n_estimators": 220,
+    "max_depth": 6,
+    "mae_minutes": 10.15,
+    "rmse_minutes": 18.26,
+    "r2_score": 0.9927,
+    "baseline_naive_mae_minutes": 30.42,
+    "baseline_naive_rmse_minutes": 57.76,
+    "mae_improvement_vs_naive_pct": 66.6,
+    "interval_q15": -0.0638,
+    "interval_q85": 0.0604,
+    "top_features": [
+      {
+        "feature": "exception_code",
+        "importance": 0.2917
+      },
+      {
+        "feature": "physics_base_minutes",
+        "importance": 0.2592
+      },
+      {
+        "feature": "remaining_km",
+        "importance": 0.127
+      },
+      {
+        "feature": "current_speed_kmh",
+        "importance": 0.0701
+      },
+      {
+        "feature": "route_type_code",
+        "importance": 0.0522
+      },
+      {
+        "feature": "progress_ratio",
+        "importance": 0.0279
+      },
+      {
+        "feature": "transport_mode_code",
+        "importance": 0.023
+      },
+      {
+        "feature": "planned_distance_km",
+        "importance": 0.0206
+      }
+    ]
+  },
+  "route_risk_model": {
+    "algorithm": "XGBoost Classifier (XGBClassifier)",
+    "n_estimators": 180,
+    "max_depth": 5,
+    "roc_auc": 0.9787,
+    "accuracy": 0.9225,
+    "f1_score": 0.94,
+    "top_features": [
+      {
+        "feature": "weather_code",
+        "importance": 0.2279
+      },
+      {
+        "feature": "exception_code",
+        "importance": 0.1685
+      },
+      {
+        "feature": "traffic_code",
+        "importance": 0.1397
+      },
+      {
+        "feature": "current_speed_kmh",
+        "importance": 0.0702
+      },
+      {
+        "feature": "signal_lost",
+        "importance": 0.0523
+      },
+      {
+        "feature": "is_peak_hour",
+        "importance": 0.0496
+      },
+      {
+        "feature": "physics_base_minutes",
+        "importance": 0.0455
+      },
+      {
+        "feature": "transport_mode_code",
+        "importance": 0.0359
+      }
+    ]
+  }
+}

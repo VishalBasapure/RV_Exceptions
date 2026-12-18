@@ -4,7 +4,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from .api import agent, alerts, auth, health, inventory, shipments, stats, stream, telemetry, vehicles
+from .api import agent, alerts, auth, health, inventory, ml, shipments, stats, stream, telemetry, vehicles
 from .config import get_settings
 
 settings = get_settings()
@@ -48,3 +48,4 @@ app.include_router(stats.router, prefix="/api")
 app.include_router(stream.router, prefix="/api")
 app.include_router(inventory.router, prefix="/api")
 app.include_router(agent.router, prefix="/api")
+app.include_router(ml.router, prefix="/api")

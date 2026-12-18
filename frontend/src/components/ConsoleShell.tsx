@@ -12,6 +12,7 @@ import { DispatchModal } from "./DispatchModal";
 import type { SaaSContext, User } from "@/types/domain";
 import {
   Bell,
+  BrainCircuit,
   Building2,
   CheckCircle2,
   ChevronDown,
@@ -69,6 +70,12 @@ const NAV_GROUPS: { group: string; items: NavItem[] }[] = [
         href: "/procurement",
         label: "Procurement",
         icon: ShoppingCart,
+        roles: ["OWNER", "ADMIN", "MANAGER", "INVENTORY_STAFF"],
+      },
+      {
+        href: "/optimizer",
+        label: "Smart Optimizer",
+        icon: BrainCircuit,
         roles: ["OWNER", "ADMIN", "MANAGER", "INVENTORY_STAFF"],
       },
     ],

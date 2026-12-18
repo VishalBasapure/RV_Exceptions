@@ -286,6 +286,91 @@ def draft_customer_message(db: Session, shipment: str, message: str) -> dict[str
     return {"proposal_id": p["id"], "status": "DRAFT_PENDING_HUMAN_APPROVAL", "new_eta": p["params"]["new_eta"]}
 
 
+# ---------------------------------------------------------------- ML & NetworkX tools (Checkpoint 4)
+
+
+def predict_eta_ml(
+    db: Session,
+    shipment: str,
+    traffic_level: str | None = None,
+    weather: str = "CLEAR",
+) -> dict[str, Any]:
+    from app.ml import predict_eta_and_risk
+    from app.services.routes import get_route_by_key
+
+    ship = resolve_shipment(db, shipment)
+    route = get_route_by_key(ship.route_key)
+    res = predict_eta_and_risk(
+        planned_distance_km=float(ship.planned_distance_km),
+        route_progress_km=float(ship.route_progress_km),
+        weight_kg=float(ship.weight_kg),
+        quantity_cases=int(ship.quantity_cases),
+        priority=ship.priority,
+        transport_mode=ship.transport_mode,
+        corridor_label=route.get("corridor_label") if route else None,
+        current_speed_kmh=float(ship.speed_kmh) if ship.speed_kmh is not None else None,
+        deviation_km=float(ship.deviation_km) if ship.deviation_km is not None else 0.0,
+        signal_lost=bool(ship.signal_lost),
+        exception_type=ship.exception_type,
+        traffic_level=traffic_level,
+        weather=weather,
+    )
+    return {"tracking_code": ship.tracking_code, **res}
+
+
+def recommend_best_route(
+    db: Session,
+    origin_code: str,
+    destination_code: str,
+    weight_kg: float = 950.0,
+    failed_nodes: list[str] | None = None,
+    traffic_level: str | None = None,
+    weather: str = "CLEAR",
+) -> dict[str, Any]:
+    from app.services.optimizer import recommend_routes
+
+    locs = [
+        {"id": str(l.id), "code": l.code, "name": l.name, "kind": l.kind, "lat": l.lat, "lng": l.lng}
+        for l in db.scalars(select(Location))
+    ]
+    try:
+        plan = recommend_routes(
+            origin_code=origin_code,
+            destination_code=destination_code,
+            custom_nodes=locs,
+            failed_nodes=failed_nodes or [],
+            weight_kg=float(weight_kg or 950.0),
+            traffic_level=traffic_level,
+            weather=weather,
+            k_paths=3,
+        )
+    except ValueError as exc:
+        raise ToolError(str(exc)) from exc
+    rec = plan.get("recommended") or {}
+    return {
+        "reachable": plan["reachable"],
+        "rerouted_due_to_disruption": plan.get("rerouted_due_to_disruption", False),
+        "recommended_via": rec.get("via_summary"),
+        "corridors": rec.get("corridors_summary"),
+        "eta_minutes": rec.get("predicted_eta_minutes"),
+        "distance_km": rec.get("total_distance_km"),
+        "co2_kg": rec.get("co2_kg"),
+        "cost_inr": rec.get("cost_inr"),
+        "delay_risk_pct": rec.get("delay_risk_pct"),
+        "alternatives": [
+            {
+                "via": a["via_summary"],
+                "badges": a.get("badges", []),
+                "eta_minutes": a["predicted_eta_minutes"],
+                "co2_kg": a["co2_kg"],
+                "delay_risk_pct": a["delay_risk_pct"],
+            }
+            for a in plan.get("alternatives", [])
+        ],
+        "savings": plan.get("savings"),
+    }
+
+
 # ---------------------------------------------------------------- registry (schemas for Gemini)
 
 _SHIP = {"type": "string", "description": "Tracking code (e.g. DM-2026-000123) or shipment UUID."}
@@ -345,6 +430,35 @@ TOOLS: dict[str, dict[str, Any]] = {
             "type": "object",
             "properties": {"shipment": _SHIP, "message": {"type": "string"}},
             "required": ["shipment", "message"],
+        },
+    },
+    "predict_eta_ml": {
+        "fn": predict_eta_ml,
+        "description": "Run our trained XGBoost ETA & Delay-Risk ML models on a shipment to get predicted_eta_minutes, optimistic/pessimistic bounds, ml_delay_risk_pct, and factor attribution.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "shipment": _SHIP,
+                "traffic_level": {"type": "string", "enum": ["LOW", "MODERATE", "HIGH"]},
+                "weather": {"type": "string", "enum": ["CLEAR", "RAIN", "STORM"]},
+            },
+            "required": ["shipment"],
+        },
+    },
+    "recommend_best_route": {
+        "fn": recommend_best_route,
+        "description": "Run NetworkX + XGBoost multi-objective route optimizer between origin_code and destination_code (optionally avoiding failed_nodes) to find Fastest, Greenest, and Most Reliable routes plus CO2/time savings.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "origin_code": {"type": "string"},
+                "destination_code": {"type": "string"},
+                "weight_kg": {"type": "number"},
+                "failed_nodes": {"type": "array", "items": {"type": "string"}},
+                "traffic_level": {"type": "string", "enum": ["LOW", "MODERATE", "HIGH"]},
+                "weather": {"type": "string", "enum": ["CLEAR", "RAIN", "STORM"]},
+            },
+            "required": ["origin_code", "destination_code"],
         },
     },
 }
