@@ -12,6 +12,7 @@ import { InfoEye } from "@/components/InfoEye";
 import { useToast } from "@/components/Toast";
 import { Ticker } from "@/components/Ticker";
 import { SupplyChainControlModal, type ControlTab } from "@/components/SupplyChainControlModal";
+import { DriverFleetPanel } from "@/components/DriverFleetPanel";
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -529,6 +530,8 @@ export default function OverviewPage() {
           </div>
         </section>
       </div>
+
+      <DriverFleetPanel compact />
 
       {/* Row 3 — Inventory Health Donut, Demand Forecast / Live Feed, No Cap Delivery Insights */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
