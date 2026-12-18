@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { api, IS_SUPABASE_MODE } from "@/lib/api";
 import { useSupplyChain } from "@/components/Providers";
+import { createRestockPurchaseOrderFromInventory } from "@/lib/procurementService";
 import { formatRelativeMinutes } from "@/lib/format";
 import { FleetMap } from "@/components/FleetMap";
 import { InfoEye } from "@/components/InfoEye";
@@ -185,7 +186,39 @@ export default function OverviewPage() {
 
   const handleQuickRestock = async () => {
     if (!topRestock) return;
+    const orgIdCur = state.saasContext?.organization?.id ?? "";
+    const wh =
+      scopedWarehouses.find((w) => w.code === topRestock.location_code) ??
+      state.warehouses.find((w) => w.code === topRestock.location_code);
+    const sku = state.skus.find((s) => s.sku_code === topRestock.product_sku);
+
     try {
+      if (orgIdCur && wh && sku) {
+        const res = await createRestockPurchaseOrderFromInventory({
+          orgId: orgIdCur,
+          warehouseId: wh.id,
+          skuId: sku.id,
+          skuCode: topRestock.product_sku,
+          quantity: topRestock.recommended_cases,
+          canAutoApprove: role === "OWNER" || role === "ADMIN",
+          fallbackUnitPrice: sku.purchase_price ?? 0,
+        });
+        if (res.created) {
+          toast.success(
+            `Purchase Order ${res.po.po_number} created in Procurement (${topRestock.recommended_cases} cases of ${topRestock.product_sku}).`,
+            { href: "/procurement?tab=incoming", hrefLabel: "Receive & Inspect →" }
+          );
+          return;
+        }
+        if (res.reason === "NO_SUPPLIER_FOR_WAREHOUSE") {
+          toast.info("Assign or select a supplier for this warehouse in Procurement to complete the PO.");
+          router.push(
+            `/procurement?tab=orders&warehouse_id=${wh.id}&sku_id=${sku.id}&qty=${topRestock.recommended_cases}`
+          );
+          return;
+        }
+      }
+
       await executeRestock(
         topRestock.location_id,
         topRestock.product_sku,
