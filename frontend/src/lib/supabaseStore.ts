@@ -2185,7 +2185,7 @@ class CacheFirstSupabaseStore {
         // Team/Invitations, Activity Logs, Events, and Extras load lazily per route.
         const [whRes, skuRes, locRes, vehRes, shipRes, invRes, alertRes] = await Promise.all([
           sb.from("warehouses").select("*").eq("organization_id", orgId).order("code"),
-          sb.from("skus").select("*").eq("organization_id", orgId).order("sku_code"),
+          sb.rpc("get_scoped_skus", { p_org_id: orgId }),
           sb.from("locations").select("id, code, name, kind, lat, lng").order("code"),
           sb.from("vehicles").select("*").eq("organization_id", orgId).order("truck_code"),
           sb
@@ -2226,6 +2226,15 @@ class CacheFirstSupabaseStore {
         }
         if (!skuRes.error && skuRes.data) {
           this.cache.skus = skuRes.data as SkuItem[];
+        } else if (skuRes.error) {
+          const fallbackSkus = await sb
+            .from("skus")
+            .select("id, organization_id, sku_code, name, category, unit, description, case_weight_kg, active")
+            .eq("organization_id", orgId)
+            .order("sku_code");
+          if (!fallbackSkus.error && fallbackSkus.data) {
+            this.cache.skus = fallbackSkus.data as SkuItem[];
+          }
         }
 
         if (locRes.data && locRes.data.length > 0) {
@@ -4230,30 +4239,51 @@ class CacheFirstSupabaseStore {
     unit: string;
     case_weight_kg: number;
     description?: string;
+    barcode?: string;
+    purchase_price?: number;
+    selling_price?: number;
+    reorder_level?: number;
     active?: boolean;
   }) {
     const orgId = this.getOrgId();
     if (!orgId) throw new Error("No active organization");
     const sb = createClient();
 
-    const { data, error } = await sb
+    const basePayload = {
+      ...(sku.id ? { id: sku.id } : {}),
+      organization_id: orgId,
+      sku_code: sku.sku_code.trim().toUpperCase(),
+      name: sku.name.trim(),
+      category: sku.category.trim() || "General",
+      unit: sku.unit.trim() || "Unit",
+      case_weight_kg: sku.case_weight_kg,
+      description: sku.description ?? null,
+      active: sku.active ?? true,
+    };
+
+    const fullPayload = {
+      ...basePayload,
+      ...(sku.barcode ? { barcode: sku.barcode.trim() } : {}),
+      ...(sku.purchase_price !== undefined ? { purchase_price: sku.purchase_price } : {}),
+      ...(sku.selling_price !== undefined ? { selling_price: sku.selling_price } : {}),
+      ...(sku.reorder_level !== undefined ? { reorder_level: Math.max(0, Math.round(sku.reorder_level)) } : {}),
+    };
+
+    let res = await sb
       .from("skus")
-      .upsert(
-        {
-          ...(sku.id ? { id: sku.id } : {}),
-          organization_id: orgId,
-          sku_code: sku.sku_code.trim().toUpperCase(),
-          name: sku.name.trim(),
-          category: sku.category.trim() || "General",
-          unit: sku.unit.trim() || "Unit",
-          case_weight_kg: sku.case_weight_kg,
-          description: sku.description ?? null,
-          active: sku.active ?? true,
-        },
-        { onConflict: "organization_id,sku_code" }
-      )
-      .select("*")
+      .upsert(fullPayload, { onConflict: "organization_id,sku_code" })
+      .select("id, organization_id, sku_code, name, category, unit, description, case_weight_kg, active")
       .single();
+
+    if (res.error && res.error.message.toLowerCase().includes("does not exist")) {
+      res = await sb
+        .from("skus")
+        .upsert(basePayload, { onConflict: "organization_id,sku_code" })
+        .select("id, organization_id, sku_code, name, category, unit, description, case_weight_kg, active")
+        .single();
+    }
+
+    const { data, error } = res;
 
     if (error || !data) throw new Error(error?.message ?? "Failed to save SKU");
     const saved = data as SkuItem;

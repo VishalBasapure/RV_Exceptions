@@ -193,28 +193,26 @@ export default function OverviewPage() {
     const sku = state.skus.find((s) => s.sku_code === topRestock.product_sku);
 
     try {
-      if (orgIdCur && wh && sku) {
+      if (orgIdCur && wh) {
         const res = await createRestockPurchaseOrderFromInventory({
           orgId: orgIdCur,
           warehouseId: wh.id,
-          skuId: sku.id,
+          skuId: sku?.id,
           skuCode: topRestock.product_sku,
           quantity: topRestock.recommended_cases,
           canAutoApprove: role === "OWNER" || role === "ADMIN",
-          fallbackUnitPrice: sku.purchase_price ?? 0,
+          fallbackUnitPrice: sku?.purchase_price ?? 0,
         });
         if (res.created) {
           toast.success(
-            `Purchase Order ${res.po.po_number} created in Procurement (${topRestock.recommended_cases} cases of ${topRestock.product_sku}).`,
-            { href: "/procurement?tab=incoming", hrefLabel: "Receive & Inspect →" }
+            `Restock PO ${res.po.po_number} added to Procurement & Incoming Deliveries (${topRestock.recommended_cases} cases of ${topRestock.product_sku}).`,
+            { href: "/procurement?tab=incoming", hrefLabel: "View in Procurement →" }
           );
           return;
         }
-        if (res.reason === "NO_SUPPLIER_FOR_WAREHOUSE") {
-          toast.info("Assign or select a supplier for this warehouse in Procurement to complete the PO.");
-          router.push(
-            `/procurement?tab=orders&warehouse_id=${wh.id}&sku_id=${sku.id}&qty=${topRestock.recommended_cases}`
-          );
+        if (res.reason === "NO_SUPPLIERS") {
+          toast.info("No active suppliers registered yet. Add a supplier in Procurement → Suppliers.");
+          router.push("/procurement?tab=suppliers");
           return;
         }
       }

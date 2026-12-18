@@ -93,7 +93,7 @@ export function BulkImportPanel({
   skus: SkuItem[];
   onImported: () => Promise<void>;
 }) {
-  const { state, upsertSku, upsertWarehouse } = useSupplyChain();
+  const { state, upsertSku, upsertWarehouse, refreshFromDb } = useSupplyChain();
   const toast = useToast();
   const orgId = state.saasContext?.organization?.id ?? "";
 
@@ -158,12 +158,10 @@ export function BulkImportPanel({
       if (cat === "skus") {
         const code = getVal(r, hdrs, "sku_code", mapObj).toUpperCase();
         if (seenKeys.has(code)) errs.push({ row: rowNum, reason: `Duplicate SKU "${code}" in file` });
-        else if (existingSkuCodes.has(code)) errs.push({ row: rowNum, reason: `SKU "${code}" already exists` });
         seenKeys.add(code);
       } else if (cat === "suppliers") {
         const code = getVal(r, hdrs, "code", mapObj).toUpperCase();
         if (seenKeys.has(code)) errs.push({ row: rowNum, reason: `Duplicate Supplier "${code}" in file` });
-        else if (existingSupCodes.has(code)) errs.push({ row: rowNum, reason: `Supplier "${code}" already exists` });
         seenKeys.add(code);
       } else if (cat === "opening_inventory") {
         const qty = Number(getVal(r, hdrs, "quantity", mapObj));
@@ -190,15 +188,18 @@ export function BulkImportPanel({
 
   const handleConfirmImport = async () => {
     if (!orgId || rows.length === 0) return;
-    const errorRowNums = new Set(errors.map((e) => e.row));
+    const freshErrors = validateRows(headers, rows, mapping, category);
+    const errorRowNums = new Set(freshErrors.map((e) => e.row));
     setImporting(true);
     let imported = 0;
     let skipped = 0;
-    const runtimeErrors: { row: number; reason: string }[] = [...errors];
+    const runtimeErrors: { row: number; reason: string }[] = [...freshErrors];
 
     try {
       const whByCode = new Map(state.warehouses.map((w) => [w.code.toUpperCase(), w]));
-      const skuByCode = new Map(skus.map((s) => [s.sku_code.toUpperCase(), s]));
+      const skuByCode = new Map(
+        [...state.skus, ...skus].map((s) => [s.sku_code.toUpperCase(), s])
+      );
       const supByCode = new Map(suppliers.map((s) => [s.code.toUpperCase(), s]));
 
       for (let i = 0; i < rows.length; i++) {
@@ -210,12 +211,20 @@ export function BulkImportPanel({
         const r = rows[i];
         try {
           if (category === "skus") {
+            const barcodeVal = getVal(r, headers, "barcode", mapping);
+            const pPrice = getVal(r, headers, "purchase_price", mapping);
+            const sPrice = getVal(r, headers, "selling_price", mapping);
+            const reord = getVal(r, headers, "reorder_level", mapping);
             await upsertSku({
               sku_code: getVal(r, headers, "sku_code", mapping).toUpperCase(),
               name: getVal(r, headers, "name", mapping),
               category: getVal(r, headers, "category", mapping) || "General",
               unit: getVal(r, headers, "unit", mapping) || "Case",
               case_weight_kg: Number(getVal(r, headers, "case_weight_kg", mapping) || 10),
+              barcode: barcodeVal || undefined,
+              purchase_price: pPrice !== "" ? Number(pPrice) : undefined,
+              selling_price: sPrice !== "" ? Number(sPrice) : undefined,
+              reorder_level: reord !== "" ? Number(reord) : undefined,
             });
           } else if (category === "suppliers") {
             await upsertSupplier(orgId, {
@@ -275,8 +284,14 @@ export function BulkImportPanel({
       }
       setErrors(runtimeErrors);
       setSummary({ imported, skipped });
-      await onImported();
-      toast.success(`Imported ${imported} records (${skipped} skipped).`);
+      await Promise.all([onImported(), refreshFromDb()]);
+      if (imported === 0 && skipped > 0) {
+        toast.error(
+          `Import failed (0 imported, ${skipped} skipped): ${runtimeErrors[0]?.reason ?? "Check error list below."}`
+        );
+      } else {
+        toast.success(`Imported ${imported} records (${skipped} skipped).`);
+      }
     } finally {
       setImporting(false);
     }

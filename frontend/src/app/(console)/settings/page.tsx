@@ -538,9 +538,9 @@ export default function SettingsPage() {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
         {/* Settings Sidebar */}
-        <aside className="space-y-1 rounded-xl border border-[#DCD0BA] bg-[#F7F2E8] p-2.5 lg:col-span-3">
+        <aside className="space-y-1 rounded-xl border border-[#DCD0BA] bg-[#F7F2E8] p-2.5 lg:sticky lg:top-4 lg:col-span-3">
           {SECTIONS.map((s) => (
             <button
               key={s.id}
