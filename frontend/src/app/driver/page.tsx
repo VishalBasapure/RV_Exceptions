@@ -9,6 +9,7 @@ import { useSupplyChain } from "@/components/Providers";
 import { useRealtimeStream } from "@/lib/sse";
 import { SourceBadge } from "@/components/SourceBadge";
 import { ShipmentEvidencePanel } from "@/components/ShipmentEvidencePanel";
+import { DriverFleetPanel } from "@/components/DriverFleetPanel";
 import { InfoEye } from "@/components/InfoEye";
 import { useToast } from "@/components/Toast";
 import { validateHttpUrl } from "@/lib/validation";
@@ -201,11 +202,17 @@ function DriverConsoleInner() {
     window.location.replace("/login");
   };
 
+  const isSupervisor = Boolean(role && role !== "DRIVER");
+
   return (
-    <div className="mx-auto flex min-h-screen max-w-md flex-col justify-between bg-[#EEE5D4] p-4 text-xs text-[#15392D]">
+    <div
+      className={`mx-auto flex min-h-screen flex-col justify-between bg-[#EEE5D4] p-4 text-xs text-[#15392D] ${
+        isSupervisor ? "max-w-5xl" : "max-w-md"
+      }`}
+    >
       <div className="space-y-4">
         <div className="flex items-center justify-between">
-          {role && role !== "DRIVER" ? (
+          {isSupervisor ? (
             <Link href="/overview" className="inline-flex items-center gap-1 font-medium text-[#5C7065] hover:text-[#15392D]">
               <ArrowLeft className="h-4 w-4" /> Control Tower
             </Link>
@@ -224,6 +231,8 @@ function DriverConsoleInner() {
             </button>
           </div>
         </div>
+
+        {isSupervisor ? <DriverFleetPanel /> : null}
 
         <div className="flex gap-1 rounded-xl border border-[#DCD0BA] bg-[#F7F2E8] p-1">
           <button

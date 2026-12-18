@@ -97,7 +97,10 @@ export function DispatchModal({ open, onClose, onCreated }: DispatchModalProps) 
     if (skuOptions.length > 0 && !skuOptions.some((s) => s.code === sku)) {
       setSku(skuOptions[0].code);
     }
-  }, [open, origins, skuOptions, originId, sku, ensureTeamLoaded]);
+    if (drivers.length > 0 && !drivers.some((d) => d.user_id === driverUserId)) {
+      setDriverUserId(drivers[0].user_id);
+    }
+  }, [open, origins, skuOptions, originId, sku, drivers, driverUserId, ensureTeamLoaded]);
 
   if (!open) return null;
 

@@ -9,6 +9,7 @@ import { HealthPill } from "@/components/HealthPill";
 import { SourceBadge } from "@/components/SourceBadge";
 import { InfoEye } from "@/components/InfoEye";
 import { DispatchModal } from "@/components/DispatchModal";
+import { DriverFleetPanel } from "@/components/DriverFleetPanel";
 import { Plus, Search } from "lucide-react";
 
 export default function ShipmentsBoardPage() {
@@ -246,6 +247,8 @@ export default function ShipmentsBoardPage() {
           </div>
         </>
       )}
+
+      <DriverFleetPanel />
 
       <DispatchModal
         open={dispatchOpen}

@@ -1,7 +1,63 @@
 "use client";
 
 import type { GoodsReceipt, Supplier, SupplierPerformanceMetric } from "@/types/domain";
-import { Award, BarChart3, Clock, PieChart } from "lucide-react";
+import { Award, BarChart3, Clock, Lightbulb, PieChart, TrendingDown, TrendingUp } from "lucide-react";
+
+interface RegressionResult {
+  points: { x: number; y: number; label: string; result: string }[];
+  slope: number;
+  intercept: number;
+  rSquared: number;
+  predictedNext: number;
+  trend: "IMPROVING" | "STABLE" | "DECLINING";
+}
+
+function fitLinearRegression(receipts: GoodsReceipt[]): RegressionResult | null {
+  const chronological = [...receipts]
+    .sort((a, b) => new Date(a.actual_arrival_at).getTime() - new Date(b.actual_arrival_at).getTime())
+    .map((r, idx) => {
+      let acc = 0;
+      let tot = 0;
+      for (const it of r.items ?? []) {
+        acc += it.quantity_received;
+        tot += it.quantity_received + it.quantity_damaged + it.quantity_rejected;
+      }
+      const pct = tot > 0 ? (acc / tot) * 100 : r.inspection_result === "PASSED" ? 100 : r.inspection_result === "PARTIAL_ISSUE" ? 70 : 0;
+      return { x: idx + 1, y: Math.round(pct * 10) / 10, label: r.receipt_number, result: r.inspection_result };
+    });
+
+  if (chronological.length < 2) return null;
+
+  const n = chronological.length;
+  const sumX = chronological.reduce((s, p) => s + p.x, 0);
+  const sumY = chronological.reduce((s, p) => s + p.y, 0);
+  const meanX = sumX / n;
+  const meanY = sumY / n;
+
+  let num = 0;
+  let den = 0;
+  for (const p of chronological) {
+    num += (p.x - meanX) * (p.y - meanY);
+    den += (p.x - meanX) * (p.x - meanX);
+  }
+  const slope = den === 0 ? 0 : num / den;
+  const intercept = meanY - slope * meanX;
+
+  let ssTot = 0;
+  let ssRes = 0;
+  for (const p of chronological) {
+    const yHat = intercept + slope * p.x;
+    ssTot += (p.y - meanY) * (p.y - meanY);
+    ssRes += (p.y - yHat) * (p.y - yHat);
+  }
+  const rSquared = ssTot === 0 ? 1 : Math.max(0, Math.min(1, 1 - ssRes / ssTot));
+  const rawNext = intercept + slope * (n + 1);
+  const predictedNext = Math.max(0, Math.min(100, Math.round(rawNext * 10) / 10));
+  const trend: RegressionResult["trend"] =
+    slope >= 1 ? "IMPROVING" : slope <= -1 ? "DECLINING" : "STABLE";
+
+  return { points: chronological, slope, intercept, rSquared, predictedNext, trend };
+}
 
 interface Props {
   suppliers: Supplier[];
@@ -40,6 +96,55 @@ export function SupplierQualityReportCharts({
   const rejLen = (rejShare / 100) * C;
 
   const maxPos = Math.max(1, ...metrics.map((m) => m.total_completed_orders || 0));
+  const regression = fitLinearRegression(receipts);
+
+  // Build data-driven suggestions from regression & supplier metrics
+  const suggestions: { severity: "alert" | "warn" | "good"; title: string; detail: string }[] = [];
+  if (regression) {
+    if (regression.trend === "DECLINING") {
+      suggestions.push({
+        severity: "alert",
+        title: `Declining Quality Trend (${regression.slope.toFixed(1)}% per receipt)`,
+        detail: `Linear regression predicts next receipt acceptance at ${regression.predictedNext}% (R²=${regression.rSquared.toFixed(2)}). Audit supplier packaging and require pre-dispatch inspection photos.`,
+      });
+    } else if (regression.trend === "IMPROVING") {
+      suggestions.push({
+        severity: "good",
+        title: `Improving Quality Trend (+${regression.slope.toFixed(1)}% per receipt)`,
+        detail: `Acceptance is trending upward with next receipt predicted at ${regression.predictedNext}% (R²=${regression.rSquared.toFixed(2)}).`,
+      });
+    } else {
+      suggestions.push({
+        severity: "good",
+        title: `Stable Quality Trend (Predicted next: ${regression.predictedNext}%)`,
+        detail: `Inspection acceptance is steady across ${regression.points.length} receipts (slope ${regression.slope.toFixed(2)}%/receipt, R²=${regression.rSquared.toFixed(2)}).`,
+      });
+    }
+  }
+
+  for (const m of metrics) {
+    if (m.damaged_rejected_pct !== null && m.damaged_rejected_pct > 5) {
+      suggestions.push({
+        severity: "alert",
+        title: `High Defect Rate on ${m.supplier_code} (${m.damaged_rejected_pct.toFixed(1)}% damaged/rejected)`,
+        detail: `Shift repeat POs to higher-acceptance suppliers or tighten receiving inspection for ${m.supplier_name}.`,
+      });
+    }
+    if (m.avg_delay_hours > 12) {
+      suggestions.push({
+        severity: "warn",
+        title: `Delivery Delay Risk on ${m.supplier_code} (+${m.avg_delay_hours}h avg delay)`,
+        detail: `Increase lead-time buffer in SKU reorder points or split restock orders to prevent stockouts.`,
+      });
+    }
+  }
+  if (suggestions.length === 0) {
+    suggestions.push({
+      severity: "warn",
+      title: "Collect More Inspection History",
+      detail: "Record at least 2–3 goods receipts in Receive & Inspect to unlock linear regression trend predictions and supplier optimization suggestions.",
+    });
+  }
 
   if (metrics.length === 0) {
     return (
@@ -284,6 +389,144 @@ export function SupplierQualityReportCharts({
                 </div>
               );
             })}
+          </div>
+        </div>
+      </div>
+
+      {/* Row 3: Linear Regression Quality Forecast & Actionable Suggestions */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <div className="rounded-xl border border-[#DCD0BA] bg-[#FAF7F0] p-4 text-xs lg:col-span-7">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 font-bold text-[#15392D]">
+              {regression?.trend === "DECLINING" ? (
+                <TrendingDown className="h-4 w-4 text-[#F2462E]" />
+              ) : (
+                <TrendingUp className="h-4 w-4 text-[#1D4A35]" />
+              )}
+              <span>Linear Regression: Quality Acceptance Trend &amp; Forecast</span>
+            </div>
+            {regression ? (
+              <span className="font-mono-num rounded-full bg-[#EEE5D4] px-2.5 py-0.5 text-[10px] font-semibold text-[#15392D]">
+                y = {regression.intercept.toFixed(1)} + ({regression.slope.toFixed(2)})x · R²={regression.rSquared.toFixed(2)}
+              </span>
+            ) : null}
+          </div>
+
+          {!regression ? (
+            <div className="flex h-44 items-center justify-center rounded-lg border border-dashed border-[#DCD0BA] bg-[#F7F2E8] p-4 text-center text-[#5C7065]">
+              Need at least 2 inspected goods receipts to fit the linear regression trend line.
+            </div>
+          ) : (
+            (() => {
+              const W = 520;
+              const H = 180;
+              const padL = 36;
+              const padR = 32;
+              const padT = 16;
+              const padB = 26;
+              const plotW = W - padL - padR;
+              const plotH = H - padT - padB;
+              const maxX = regression.points.length + 1;
+              const toX = (x: number) => padL + ((x - 1) / Math.max(1, maxX - 1)) * plotW;
+              const toY = (y: number) => padT + (1 - Math.max(0, Math.min(100, y)) / 100) * plotH;
+
+              const yStart = Math.max(0, Math.min(100, regression.intercept + regression.slope * 1));
+              const yEnd = Math.max(0, Math.min(100, regression.intercept + regression.slope * maxX));
+              const lineColor = regression.trend === "DECLINING" ? "#F2462E" : "#1D4A35";
+
+              return (
+                <div className="space-y-2">
+                  <svg viewBox={`0 0 ${W} ${H}`} className="w-full overflow-visible">
+                    {[0, 25, 50, 75, 100].map((tick) => (
+                      <g key={tick}>
+                        <line
+                          x1={padL}
+                          x2={W - padR}
+                          y1={toY(tick)}
+                          y2={toY(tick)}
+                          stroke="#E6DEC8"
+                          strokeDasharray="3 3"
+                        />
+                        <text x={padL - 6} y={toY(tick) + 3} textAnchor="end" fontSize="9" fill="#5C7065">
+                          {tick}%
+                        </text>
+                      </g>
+                    ))}
+                    <line
+                      x1={toX(1)}
+                      y1={toY(yStart)}
+                      x2={toX(maxX)}
+                      y2={toY(yEnd)}
+                      stroke={lineColor}
+                      strokeWidth="2"
+                      strokeDasharray="5 3"
+                    />
+                    {regression.points.map((pt) => (
+                      <g key={pt.x}>
+                        <circle
+                          cx={toX(pt.x)}
+                          cy={toY(pt.y)}
+                          r="4.5"
+                          fill={pt.y < 85 ? "#F2462E" : "#1D4A35"}
+                          stroke="#FAF7F0"
+                          strokeWidth="1.5"
+                        />
+                        <text x={toX(pt.x)} y={H - 8} textAnchor="middle" fontSize="9" fill="#5C7065">
+                          #{pt.x}
+                        </text>
+                      </g>
+                    ))}
+                    {/* Predicted next receipt */}
+                    <circle
+                      cx={toX(maxX)}
+                      cy={toY(regression.predictedNext)}
+                      r="5.5"
+                      fill="#FAF7F0"
+                      stroke={lineColor}
+                      strokeWidth="2"
+                    />
+                    <text x={toX(maxX)} y={H - 8} textAnchor="middle" fontSize="9" fontWeight="700" fill={lineColor}>
+                      Next
+                    </text>
+                  </svg>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#5C7065]">
+                    <span>
+                      Slope: <strong className="font-mono-num text-[#15392D]">{regression.slope >= 0 ? "+" : ""}{regression.slope.toFixed(2)}% / receipt</strong>
+                    </span>
+                    <span>
+                      Predicted Next Receipt Acceptance:{" "}
+                      <strong className={`font-mono-num ${regression.trend === "DECLINING" ? "text-[#F2462E]" : "text-[#1D4A35]"}`}>
+                        {regression.predictedNext}%
+                      </strong>
+                    </span>
+                  </div>
+                </div>
+              );
+            })()
+          )}
+        </div>
+
+        <div className="space-y-2.5 rounded-xl border border-[#DCD0BA] bg-[#FAF7F0] p-4 text-xs lg:col-span-5">
+          <div className="flex items-center gap-2 font-bold text-[#15392D]">
+            <Lightbulb className="h-4 w-4 text-[#F2462E]" />
+            <span>Model Suggestions &amp; Next Actions</span>
+          </div>
+          <div className="space-y-2">
+            {suggestions.slice(0, 4).map((s, idx) => (
+              <div
+                key={idx}
+                className={`rounded-lg border p-2.5 ${
+                  s.severity === "alert"
+                    ? "border-[#F3C0B8] bg-[#FBEAE6]"
+                    : s.severity === "warn"
+                      ? "border-[#DFC99B] bg-[#F5E9CE]"
+                      : "border-[#C5D4B4] bg-[#E2EFE6]"
+                }`}
+              >
+                <div className="font-semibold text-[#15392D]">{s.title}</div>
+                <div className="mt-0.5 text-[11px] text-[#5C7065]">{s.detail}</div>
+              </div>
+            ))}
           </div>
         </div>
       </div>

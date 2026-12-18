@@ -365,3 +365,130 @@ $$;
 
 REVOKE ALL ON FUNCTION public.upsert_sku_safe(UUID, TEXT, TEXT, TEXT, TEXT, NUMERIC, TEXT, TEXT, NUMERIC, NUMERIC, INT, BOOLEAN) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.upsert_sku_safe(UUID, TEXT, TEXT, TEXT, TEXT, NUMERIC, TEXT, TEXT, NUMERIC, NUMERIC, INT, BOOLEAN) TO authenticated;
+
+-- 5. Guard accept_org_invitation so an existing active member (e.g. OWNER/ADMIN)
+--    opening a Manager/Staff/Driver invite link is NOT downgraded.
+CREATE OR REPLACE FUNCTION public.accept_org_invitation(p_token_hash TEXT)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, auth
+AS $$
+DECLARE
+  v_uid UUID := auth.uid();
+  v_auth_email TEXT;
+  v_profile public.user_profiles;
+  v_inv public.invitations;
+  v_wh_id UUID;
+BEGIN
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Google authentication required before accepting invitation';
+  END IF;
+
+  SELECT email INTO v_auth_email FROM auth.users WHERE id = v_uid;
+  v_profile := public.sync_my_user_profile();
+
+  SELECT * INTO v_inv
+  FROM public.invitations
+  WHERE token_hash = p_token_hash
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Invalid invitation token';
+  END IF;
+
+  IF v_inv.status = 'PENDING' AND v_inv.expires_at < now() THEN
+    UPDATE public.invitations SET status = 'EXPIRED' WHERE id = v_inv.id;
+    RAISE EXCEPTION 'Invitation has expired';
+  END IF;
+
+  IF v_inv.status <> 'PENDING' THEN
+    RAISE EXCEPTION 'Invitation is % and cannot be reused', v_inv.status;
+  END IF;
+
+  IF v_inv.invited_email IS NOT NULL AND trim(v_inv.invited_email) <> '' THEN
+    IF lower(COALESCE(v_auth_email, '')) <> lower(v_inv.invited_email) THEN
+      RAISE EXCEPTION 'Signed-in Google email (%) does not match invited email (%)', v_auth_email, v_inv.invited_email;
+    END IF;
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM public.organization_members
+    WHERE user_id = v_uid AND organization_id <> v_inv.organization_id AND status = 'ACTIVE'
+  ) THEN
+    RAISE EXCEPTION 'This account already belongs to another organization';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM public.organization_members
+    WHERE user_id = v_uid AND organization_id = v_inv.organization_id AND status = 'ACTIVE'
+  ) THEN
+    RAISE EXCEPTION 'ALREADY_MEMBER: You are already an active member of this organization. Open the invite link in a private/incognito window or sign in with the employee''s Google account.';
+  END IF;
+
+  IF NULLIF(trim(COALESCE(v_inv.invited_name, '')), '') IS NOT NULL THEN
+    UPDATE public.user_profiles
+    SET full_name = trim(v_inv.invited_name),
+        custom_name_locked = true,
+        updated_at = now()
+    WHERE id = v_uid;
+    v_profile.full_name := trim(v_inv.invited_name);
+  END IF;
+
+  INSERT INTO public.organization_members (organization_id, user_id, role, status, display_name, invited_by)
+  VALUES (
+    v_inv.organization_id,
+    v_uid,
+    v_inv.assigned_role,
+    'ACTIVE',
+    COALESCE(NULLIF(trim(COALESCE(v_inv.invited_name, '')), ''), v_profile.full_name),
+    v_inv.created_by
+  )
+  ON CONFLICT (organization_id, user_id) DO UPDATE SET
+    role = v_inv.assigned_role,
+    status = 'ACTIVE',
+    display_name = COALESCE(NULLIF(trim(COALESCE(v_inv.invited_name, '')), ''), public.organization_members.display_name);
+
+  IF v_inv.assigned_role IN ('MANAGER', 'INVENTORY_STAFF') THEN
+    FOREACH v_wh_id IN ARRAY v_inv.assigned_warehouse_ids
+    LOOP
+      INSERT INTO public.warehouse_managers (
+        organization_id, warehouse_id, manager_user_id,
+        can_manage_inventory, can_dispatch, assigned_by
+      )
+      VALUES (
+        v_inv.organization_id, v_wh_id, v_uid,
+        true, v_inv.assigned_role = 'MANAGER', v_inv.created_by
+      )
+      ON CONFLICT (warehouse_id, manager_user_id) DO UPDATE SET
+        can_dispatch = EXCLUDED.can_dispatch,
+        assigned_by = EXCLUDED.assigned_by;
+    END LOOP;
+  END IF;
+
+  UPDATE public.invitations
+  SET status = 'ACCEPTED', accepted_at = now(), accepted_by = v_uid
+  WHERE id = v_inv.id;
+
+  INSERT INTO public.activity_logs (
+    organization_id, user_id, user_name, role, activity_type, entity_type, entity_id, new_data
+  )
+  VALUES (
+    v_inv.organization_id, v_uid, COALESCE(NULLIF(v_profile.full_name, ''), v_auth_email), v_inv.assigned_role,
+    'INVITATION_ACCEPTED', 'organization_member', v_uid::text,
+    jsonb_build_object('role', v_inv.assigned_role, 'warehouse_ids', v_inv.assigned_warehouse_ids)
+  );
+
+  RETURN jsonb_build_object(
+    'accepted', true,
+    'organization_id', v_inv.organization_id,
+    'role', v_inv.assigned_role,
+    'redirect_path',
+    CASE v_inv.assigned_role
+      WHEN 'DRIVER' THEN '/driver'
+      WHEN 'INVENTORY_STAFF' THEN '/inventory'
+      ELSE '/overview'
+    END
+  );
+END;
+$$;

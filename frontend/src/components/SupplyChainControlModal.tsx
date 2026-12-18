@@ -119,11 +119,14 @@ export function SupplyChainControlModal({
         locationOptions.some((l) => l.id === prev) ? prev : locationOptions[0].id
       );
     }
+    if (drivers.length > 0) {
+      setDriverUserId((prev) => (drivers.some((d) => d.user_id === prev) ? prev : drivers[0].user_id));
+    }
     if (skuOptions.length > 0) {
       setSku((prev) => (skuOptions.some((s) => s.code === prev) ? prev : skuOptions[0].code));
       setStockSku((prev) => (skuOptions.some((s) => s.code === prev) ? prev : skuOptions[0].code));
     }
-  }, [open, initialTab, locationOptions, skuOptions]);
+  }, [open, initialTab, locationOptions, skuOptions, drivers, ensureTeamLoaded]);
 
   if (!open) return null;
 
