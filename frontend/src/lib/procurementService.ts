@@ -544,12 +544,12 @@ export async function fetchShipmentEvidence(shipmentId: string): Promise<{
 export async function createRestockPurchaseOrderFromInventory(input: {
   orgId: string;
   warehouseId: string;
-  skuId: string;
+  skuId?: string;
   skuCode: string;
   quantity: number;
   canAutoApprove: boolean;
   fallbackUnitPrice?: number;
-}): Promise<{ created: true; po: PurchaseOrder } | { created: false; reason: "NO_SUPPLIER_FOR_WAREHOUSE" | "MIGRATION_PENDING" }> {
+}): Promise<{ created: true; po: PurchaseOrder } | { created: false; reason: "NO_SUPPLIERS" | "SKU_NOT_FOUND" | "MIGRATION_PENDING" }> {
   const [supRes, swRes] = await Promise.all([
     fetchSuppliers(input.orgId),
     fetchSupplierWarehouses(input.orgId),
@@ -558,39 +558,56 @@ export async function createRestockPurchaseOrderFromInventory(input: {
     return { created: false, reason: "MIGRATION_PENDING" };
   }
 
+  let resolvedSkuId = input.skuId;
+  let resolvedPrice = input.fallbackUnitPrice ?? 0;
+  if (!resolvedSkuId) {
+    const skuRes = await fetchScopedSkus(input.orgId);
+    const matchedSku = skuRes.items.find(
+      (s) => s.sku_code.toUpperCase() === input.skuCode.toUpperCase()
+    );
+    if (!matchedSku) {
+      return { created: false, reason: "SKU_NOT_FOUND" };
+    }
+    resolvedSkuId = matchedSku.id;
+    resolvedPrice = matchedSku.purchase_price ?? resolvedPrice;
+  }
+
   const activeSuppliers = supRes.items.filter((s) => s.status === "ACTIVE");
+  if (activeSuppliers.length === 0) {
+    return { created: false, reason: "NO_SUPPLIERS" };
+  }
+
   let eligibleSuppliers = activeSuppliers;
   if (!swRes.migration004Pending && swRes.items.length > 0) {
     const assignedIds = new Set(
       swRes.items.filter((sw) => sw.warehouse_id === input.warehouseId).map((sw) => sw.supplier_id)
     );
-    eligibleSuppliers = activeSuppliers.filter((s) => assignedIds.has(s.id));
-  }
-
-  if (eligibleSuppliers.length === 0) {
-    return { created: false, reason: "NO_SUPPLIER_FOR_WAREHOUSE" };
+    const warehouseMatched = activeSuppliers.filter((s) => assignedIds.has(s.id));
+    if (warehouseMatched.length > 0) {
+      eligibleSuppliers = warehouseMatched;
+    }
   }
 
   const spList = await fetchSupplierProducts(input.orgId).catch(() => []);
   const eligibleIds = new Set(eligibleSuppliers.map((s) => s.id));
   const preferredLink = spList.find(
-    (sp) => sp.sku_id === input.skuId && eligibleIds.has(sp.supplier_id) && sp.is_preferred
+    (sp) => sp.sku_id === resolvedSkuId && eligibleIds.has(sp.supplier_id) && sp.is_preferred
   );
   const anyLink =
-    preferredLink ?? spList.find((sp) => sp.sku_id === input.skuId && eligibleIds.has(sp.supplier_id));
+    preferredLink ?? spList.find((sp) => sp.sku_id === resolvedSkuId && eligibleIds.has(sp.supplier_id));
   const chosenSupplierId = anyLink?.supplier_id ?? eligibleSuppliers[0].id;
-  const unitPrice = anyLink?.agreed_purchase_price ?? input.fallbackUnitPrice ?? 0;
+  const unitPrice = anyLink?.agreed_purchase_price ?? resolvedPrice;
 
   const poNumber = `PO-${Date.now().toString().slice(-6)}`;
   const po = await createPurchaseOrder(input.orgId, {
     supplier_id: chosenSupplierId,
     warehouse_id: input.warehouseId,
     po_number: poNumber,
-    notes: `Auto-generated from low-stock restock (${input.skuCode} · ${input.quantity} cases)`,
+    notes: `Restock from Inventory (${input.skuCode} · ${input.quantity} cases)`,
     submit_for_approval: true,
     items: [
       {
-        sku_id: input.skuId,
+        sku_id: resolvedSkuId,
         quantity_ordered: Math.max(1, Math.round(input.quantity)),
         unit_price: unitPrice,
       },

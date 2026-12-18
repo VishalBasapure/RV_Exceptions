@@ -193,28 +193,26 @@ export default function OverviewPage() {
     const sku = state.skus.find((s) => s.sku_code === topRestock.product_sku);
 
     try {
-      if (orgIdCur && wh && sku) {
+      if (orgIdCur && wh) {
         const res = await createRestockPurchaseOrderFromInventory({
           orgId: orgIdCur,
           warehouseId: wh.id,
-          skuId: sku.id,
+          skuId: sku?.id,
           skuCode: topRestock.product_sku,
           quantity: topRestock.recommended_cases,
           canAutoApprove: role === "OWNER" || role === "ADMIN",
-          fallbackUnitPrice: sku.purchase_price ?? 0,
+          fallbackUnitPrice: sku?.purchase_price ?? 0,
         });
         if (res.created) {
           toast.success(
-            `Purchase Order ${res.po.po_number} created in Procurement (${topRestock.recommended_cases} cases of ${topRestock.product_sku}).`,
-            { href: "/procurement?tab=incoming", hrefLabel: "Receive & Inspect →" }
+            `Restock PO ${res.po.po_number} added to Procurement & Incoming Deliveries (${topRestock.recommended_cases} cases of ${topRestock.product_sku}).`,
+            { href: "/procurement?tab=incoming", hrefLabel: "View in Procurement →" }
           );
           return;
         }
-        if (res.reason === "NO_SUPPLIER_FOR_WAREHOUSE") {
-          toast.info("Assign or select a supplier for this warehouse in Procurement to complete the PO.");
-          router.push(
-            `/procurement?tab=orders&warehouse_id=${wh.id}&sku_id=${sku.id}&qty=${topRestock.recommended_cases}`
-          );
+        if (res.reason === "NO_SUPPLIERS") {
+          toast.info("No active suppliers registered yet. Add a supplier in Procurement → Suppliers.");
+          router.push("/procurement?tab=suppliers");
           return;
         }
       }
@@ -283,18 +281,6 @@ export default function OverviewPage() {
             <Truck className="h-3.5 w-3.5" />
             Log Delivery
           </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setControlTab("stock");
-              setControlOpen(true);
-            }}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#1D4A35] bg-[#FAF7F0] px-3 py-1.5 text-xs font-semibold text-[#15392D] hover:bg-[#DFE8D3]"
-          >
-            <PackagePlus className="h-3.5 w-3.5 text-[#1D4A35]" />
-            Record Stock
-          </button>
         </div>
       </div>
 
@@ -342,8 +328,8 @@ export default function OverviewPage() {
             </div>
 
             <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#DFE8D3] px-2.5 py-0.5 text-[11px] font-semibold text-[#1D4A35]">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#1D4A35]" />
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FBEAE6] px-2.5 py-0.5 text-[11px] font-semibold text-[#F2462E]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#F2462E]" />
                 {stats?.in_transit ?? 0} active
               </span>
             </div>
@@ -728,7 +714,7 @@ export default function OverviewPage() {
                   <button
                     type="button"
                     onClick={handleQuickRestock}
-                    className="rounded-lg bg-[#1D4A35] px-3 py-1.5 text-xs font-semibold text-[#EEE5D4] hover:bg-[#15392D]"
+                    className="rounded-lg bg-[#F2462E] px-3 py-1.5 text-xs font-semibold text-[#FAF7F0] shadow-xs hover:bg-[#D93B25]"
                   >
                     Restock +{topRestock.recommended_cases} Cases
                   </button>
@@ -791,16 +777,6 @@ export default function OverviewPage() {
                   className="rounded-lg bg-[#1D4A35] px-3 py-1.5 text-xs font-semibold text-[#EEE5D4] hover:bg-[#15392D]"
                 >
                   + Log Delivery
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setControlTab("stock");
-                    setControlOpen(true);
-                  }}
-                  className="rounded-lg border border-[#DCD0BA] bg-[#EEE5D4] px-3 py-1.5 text-xs font-semibold text-[#15392D] hover:border-[#1D4A35]"
-                >
-                  + Record Stock
                 </button>
               </div>
             </div>

@@ -166,13 +166,65 @@ export default function InventoryPredictorPage() {
 
   const isLoading = false;
   const items = useMemo(() => {
-    return scopedInventory.filter((item) => {
+    const existingKeys = new Set(
+      scopedInventory.map((i) => `${i.location_code}::${i.product_sku}`)
+    );
+    const targetWh =
+      (locFilter ? scopedWarehouses.find((w) => w.code === locFilter) : undefined) ??
+      scopedWarehouses[0];
+    const targetLoc = targetWh
+      ? state.locations.find((l) => l.code === targetWh.code)
+      : state.locations[0];
+
+    const syntheticFromSkus: InventoryProjection[] = [];
+    if (targetLoc) {
+      for (const s of state.skus) {
+        if (!s.active) continue;
+        const key = `${targetLoc.code}::${s.sku_code}`;
+        if (existingKeys.has(key)) continue;
+        const reorder = s.reorder_level ?? 30;
+        syntheticFromSkus.push({
+          id: `sku-unstocked-${targetLoc.id}-${s.sku_code}`,
+          location_id: targetLoc.id,
+          location_code: targetLoc.code,
+          location_name: targetWh?.name ?? targetLoc.name,
+          product_sku: s.sku_code,
+          on_hand_cases: 0,
+          reserved_cases: 0,
+          available_cases: 0,
+          inbound_cases: 0,
+          daily_demand_cases: 10,
+          demand_std_cases: 2,
+          safety_stock_cases: reorder,
+          lead_time_hours: (s.lead_time_days ?? 2) * 24,
+          target_stock_cases: Math.max(reorder * 2, 60),
+          reorder_point_cases: reorder,
+          days_of_supply: 0,
+          hours_to_stockout: 0,
+          predicted_stockout_day: 0,
+          stockout_risk_pct: 100,
+          inbound_delayed_cases: 0,
+          effective_eta_hours: null,
+          missed_window: false,
+          status_band: "OUT_OF_STOCK",
+          recommended_cases: Math.max(reorder * 2, 50),
+          recommended_priority: "RUSH",
+          source_location_id: targetLoc.id,
+          source_location_code: "SUPPLIER",
+          est_restock_co2e_kg: 0,
+          rationale: "No stock recorded yet for this SKU. Click Restock to order from supplier.",
+          projection_7d: [],
+        });
+      }
+    }
+
+    return [...scopedInventory, ...syntheticFromSkus].filter((item) => {
       if (skuFilter && item.product_sku !== skuFilter) return false;
       if (bandFilter && item.status_band !== bandFilter) return false;
       if (locFilter && item.location_code !== locFilter) return false;
       return true;
     });
-  }, [scopedInventory, skuFilter, bandFilter, locFilter]);
+  }, [scopedInventory, scopedWarehouses, state.locations, state.skus, skuFilter, bandFilter, locFilter]);
   const forecast = state.forecast;
 
   const selected = items.find((i) => i.id === selectedId) ?? items[0] ?? null;
@@ -196,26 +248,26 @@ export default function InventoryPredictorPage() {
 
     setBusy(true);
     try {
-      if (orgIdCur && wh && sku) {
+      if (orgIdCur && wh) {
         const res = await createRestockPurchaseOrderFromInventory({
           orgId: orgIdCur,
           warehouseId: wh.id,
-          skuId: sku.id,
+          skuId: sku?.id,
           skuCode: item.product_sku,
           quantity: qty,
           canAutoApprove: role === "OWNER" || role === "ADMIN",
-          fallbackUnitPrice: sku.purchase_price ?? 0,
+          fallbackUnitPrice: sku?.purchase_price ?? 0,
         });
         if (res.created) {
           toast.success(
-            `Purchase Order ${res.po.po_number} created in Procurement (${qty} cases of ${skuLabel(item.product_sku)}).`,
-            { href: "/procurement?tab=incoming", hrefLabel: "Receive & Inspect →" }
+            `Restock PO ${res.po.po_number} added to Procurement & Incoming Deliveries (${qty} cases of ${skuLabel(item.product_sku)}).`,
+            { href: "/procurement?tab=incoming", hrefLabel: "View in Procurement →" }
           );
           return;
         }
-        if (res.reason === "NO_SUPPLIER_FOR_WAREHOUSE") {
-          toast.info("Assign or select a supplier for this warehouse in Procurement to complete the PO.");
-          router.push(`/procurement?tab=orders&warehouse_id=${wh.id}&sku_id=${sku.id}&qty=${qty}`);
+        if (res.reason === "NO_SUPPLIERS") {
+          toast.info("No active suppliers registered yet. Add a supplier in Procurement → Suppliers.");
+          router.push("/procurement?tab=suppliers");
           return;
         }
       }
@@ -424,7 +476,7 @@ export default function InventoryPredictorPage() {
                   <th className="px-3.5 py-2.5">
                     <span className="inline-flex items-center gap-1">
                       Quick Actions
-                      <InfoEye title="Usage & Restock" description="-25 simulates a demand spike; Restock automatically creates a replenishment shipment." />
+                      <InfoEye title="Restock" description="Restock automatically creates an inbound Purchase Order in Procurement." />
                     </span>
                   </th>
                 </tr>
@@ -477,15 +529,6 @@ export default function InventoryPredictorPage() {
                       </td>
                       <td className="px-3.5 py-3" onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            disabled={busy || item.on_hand_cases === 0}
-                            onClick={() => handleConsumeSpike(item, 25)}
-                            className="rounded-lg border border-[#DCD0BA] bg-[#FAF7F0] px-2 py-1 text-[11px] font-medium text-[#5C7065] hover:border-[#1D4A35] hover:text-[#15392D] disabled:opacity-40"
-                            title="Simulate selling/using 25 cases"
-                          >
-                            -25
-                          </button>
                           {item.recommended_cases > 0 && canDispatchRestock ? (
                             <button
                               type="button"

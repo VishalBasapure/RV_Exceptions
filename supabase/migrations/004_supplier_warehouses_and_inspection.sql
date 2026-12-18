@@ -75,6 +75,7 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public, auth
 AS $$
+#variable_conflict use_column
 DECLARE
   v_uid UUID := auth.uid();
   v_po public.purchase_orders;
@@ -170,6 +171,7 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public, auth
 AS $$
+#variable_conflict use_column
 DECLARE
   v_uid UUID := auth.uid();
   v_gr public.goods_receipts;
@@ -239,3 +241,127 @@ $$;
 
 REVOKE ALL ON FUNCTION public.save_goods_receipt_inspection(UUID, UUID, TEXT, TEXT, BOOLEAN, TEXT, TEXT, TEXT, JSONB) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.save_goods_receipt_inspection(UUID, UUID, TEXT, TEXT, BOOLEAN, TEXT, TEXT, TEXT, JSONB) TO authenticated;
+
+-- 4. Safe SKU Upsert RPC (works with column-level financial REVOKE on public.skus)
+CREATE OR REPLACE FUNCTION public.upsert_sku_safe(
+  p_org_id UUID,
+  p_sku_code TEXT,
+  p_name TEXT,
+  p_category TEXT DEFAULT 'General',
+  p_unit TEXT DEFAULT 'Case',
+  p_case_weight_kg NUMERIC DEFAULT 10,
+  p_description TEXT DEFAULT NULL,
+  p_barcode TEXT DEFAULT NULL,
+  p_purchase_price NUMERIC DEFAULT NULL,
+  p_selling_price NUMERIC DEFAULT NULL,
+  p_reorder_level INT DEFAULT NULL,
+  p_active BOOLEAN DEFAULT true
+)
+RETURNS TABLE (
+  id UUID,
+  organization_id UUID,
+  sku_code TEXT,
+  name TEXT,
+  category TEXT,
+  unit TEXT,
+  description TEXT,
+  case_weight_kg NUMERIC,
+  barcode TEXT,
+  reorder_level INT,
+  active BOOLEAN
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, auth
+AS $$
+#variable_conflict use_column
+DECLARE
+  v_uid UUID := auth.uid();
+  v_allowed BOOLEAN := false;
+  v_code TEXT := UPPER(TRIM(p_sku_code));
+BEGIN
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Authentication required';
+  END IF;
+
+  SELECT (
+    public.is_org_admin_or_owner(p_org_id)
+    OR (
+      public.my_role_in_org(p_org_id) = 'MANAGER'
+      AND EXISTS (
+        SELECT 1 FROM public.warehouse_managers wm
+        JOIN public.warehouses w ON w.id = wm.warehouse_id
+        WHERE wm.organization_id = p_org_id
+          AND wm.manager_user_id = v_uid
+          AND w.status = 'ACTIVE'
+          AND wm.can_manage_products = true
+      )
+    )
+  ) INTO v_allowed;
+
+  IF NOT COALESCE(v_allowed, false) THEN
+    RAISE EXCEPTION 'Permission denied to manage SKUs in this organization';
+  END IF;
+
+  RETURN QUERY
+  INSERT INTO public.skus AS s (
+    organization_id,
+    sku_code,
+    name,
+    category,
+    unit,
+    case_weight_kg,
+    description,
+    barcode,
+    purchase_price,
+    selling_price,
+    reorder_level,
+    active,
+    created_by,
+    updated_by
+  ) VALUES (
+    p_org_id,
+    v_code,
+    TRIM(p_name),
+    COALESCE(NULLIF(TRIM(p_category), ''), 'General'),
+    COALESCE(NULLIF(TRIM(p_unit), ''), 'Case'),
+    COALESCE(p_case_weight_kg, 10),
+    NULLIF(TRIM(p_description), ''),
+    NULLIF(TRIM(p_barcode), ''),
+    p_purchase_price,
+    p_selling_price,
+    COALESCE(p_reorder_level, 30),
+    COALESCE(p_active, true),
+    v_uid,
+    v_uid
+  )
+  ON CONFLICT (organization_id, sku_code) DO UPDATE SET
+    name = EXCLUDED.name,
+    category = EXCLUDED.category,
+    unit = EXCLUDED.unit,
+    case_weight_kg = EXCLUDED.case_weight_kg,
+    description = COALESCE(EXCLUDED.description, s.description),
+    barcode = COALESCE(EXCLUDED.barcode, s.barcode),
+    purchase_price = COALESCE(EXCLUDED.purchase_price, s.purchase_price),
+    selling_price = COALESCE(EXCLUDED.selling_price, s.selling_price),
+    reorder_level = COALESCE(p_reorder_level, s.reorder_level),
+    active = EXCLUDED.active,
+    updated_by = v_uid,
+    updated_at = now()
+  RETURNING
+    s.id,
+    s.organization_id,
+    s.sku_code,
+    s.name,
+    s.category,
+    s.unit,
+    s.description,
+    s.case_weight_kg,
+    s.barcode,
+    s.reorder_level,
+    s.active;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.upsert_sku_safe(UUID, TEXT, TEXT, TEXT, TEXT, NUMERIC, TEXT, TEXT, NUMERIC, NUMERIC, INT, BOOLEAN) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.upsert_sku_safe(UUID, TEXT, TEXT, TEXT, TEXT, NUMERIC, TEXT, TEXT, NUMERIC, NUMERIC, INT, BOOLEAN) TO authenticated;

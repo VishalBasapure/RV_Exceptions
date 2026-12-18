@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useSupplyChain } from "@/components/Providers";
 import { BulkImportPanel } from "@/components/BulkImportPanel";
+import { SupplierQualityReportCharts } from "@/components/SupplierQualityReportCharts";
 import { useToast } from "@/components/Toast";
 import {
   approvePurchaseOrder,
@@ -75,7 +76,7 @@ const INBOUND_STAGE_LABEL: Record<InboundDeliveryStage, string> = {
 };
 
 export default function ProcurementPage() {
-  const { state, scopedWarehouses } = useSupplyChain();
+  const { state, scopedWarehouses, refreshFromDb } = useSupplyChain();
   const searchParams = useSearchParams();
   const toast = useToast();
   const orgId = state.saasContext?.organization?.id ?? "";
@@ -115,6 +116,9 @@ export default function ProcurementPage() {
   const [linkMoq, setLinkMoq] = useState(10);
   const [linkLeadDays, setLinkLeadDays] = useState(3);
 
+  const [showManualPoForm, setShowManualPoForm] = useState(
+    () => Boolean(searchParams.get("warehouse_id") || searchParams.get("sku_id"))
+  );
   // Multi-line PO creation form
   const [poNumber, setPoNumber] = useState(() => `PO-${Date.now().toString().slice(-6)}`);
   const [poWarehouseId, setPoWarehouseId] = useState("");
@@ -492,7 +496,7 @@ export default function ProcurementPage() {
       setDamageObs("");
       setRejectionReason("");
       setDiscardReason("");
-      await loadAll();
+      await Promise.all([loadAll(), refreshFromDb()]);
       toast.success(
         "Goods receipt & quality inspection recorded. Only accepted units increased warehouse stock."
       );
@@ -503,10 +507,20 @@ export default function ProcurementPage() {
     }
   };
 
-  const receivableOrders = orders.filter((o) =>
+  const scopedWhIdSet = useMemo(() => new Set(scopedWarehouses.map((w) => w.id)), [scopedWarehouses]);
+  const visibleOrders = useMemo(
+    () => (isAdminOrOwner ? orders : orders.filter((o) => scopedWhIdSet.has(o.warehouse_id))),
+    [orders, isAdminOrOwner, scopedWhIdSet]
+  );
+  const visibleReceipts = useMemo(
+    () => (isAdminOrOwner ? receipts : receipts.filter((r) => scopedWhIdSet.has(r.warehouse_id))),
+    [receipts, isAdminOrOwner, scopedWhIdSet]
+  );
+
+  const receivableOrders = visibleOrders.filter((o) =>
     ["APPROVED", "ORDERED", "PARTIALLY_RECEIVED"].includes(o.status)
   );
-  const incomingOrders = orders.filter((o) => o.status !== "CANCELLED");
+  const incomingOrders = visibleOrders.filter((o) => o.status !== "CANCELLED");
   const supNameById = new Map(suppliers.map((s) => [s.id, `${s.code} — ${s.name}`]));
   const whNameById = new Map(state.warehouses.map((w) => [w.id, `${w.code} — ${w.name}`]));
   const skuNameById = new Map(scopedSkus.map((s) => [s.id, `${s.sku_code} — ${s.name}`]));
@@ -515,13 +529,13 @@ export default function ProcurementPage() {
   // Supplier history breakdown for selected supplier
   const selectedSupplier = suppliers.find((s) => s.id === selectedSupplierHistoryId) ?? null;
   const selectedSupplierPos = useMemo(
-    () => (selectedSupplierHistoryId ? orders.filter((o) => o.supplier_id === selectedSupplierHistoryId) : []),
-    [orders, selectedSupplierHistoryId]
+    () => (selectedSupplierHistoryId ? visibleOrders.filter((o) => o.supplier_id === selectedSupplierHistoryId) : []),
+    [visibleOrders, selectedSupplierHistoryId]
   );
   const selectedSupplierReceipts = useMemo(() => {
     const poIds = new Set(selectedSupplierPos.map((p) => p.id));
-    return receipts.filter((r) => poIds.has(r.purchase_order_id));
-  }, [receipts, selectedSupplierPos]);
+    return visibleReceipts.filter((r) => poIds.has(r.purchase_order_id));
+  }, [visibleReceipts, selectedSupplierPos]);
   const selectedSupplierQualityTotals = useMemo(() => {
     let accepted = 0;
     let damaged = 0;
@@ -571,7 +585,7 @@ export default function ProcurementPage() {
                   tab === "orders" ? "bg-[#1D4A35] text-[#FAF7F0]" : "text-[#5C7065]"
                 }`}
               >
-                <ShoppingCart className="h-3.5 w-3.5" /> Restock / POs ({orders.length})
+                <ShoppingCart className="h-3.5 w-3.5" /> Restock / POs ({visibleOrders.length})
               </button>
               <button
                 type="button"
@@ -643,254 +657,136 @@ export default function ProcurementPage() {
 
       {loading ? <div className="h-56 animate-pulse rounded-xl border border-[#DCD0BA] bg-[#F7F2E8]" /> : null}
 
-      {/* TAB 1: SUPPLIERS & QUALITY PERFORMANCE */}
+      {/* TAB 1: SUPPLIERS & QUALITY REPORT (VISUALIZED) */}
       {!loading && tab === "suppliers" && !isInventoryStaff ? (
         <div className="space-y-5">
-          {isAdminOrOwner ? (
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-              <form onSubmit={handleSaveSupplier} className="space-y-3 rounded-xl border border-[#DCD0BA] bg-[#FAF7F0] p-4 text-xs">
-                <div className="font-bold text-[#15392D]">Quick Register Supplier</div>
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  <input
-                    type="text"
-                    value={supName}
-                    onChange={(e) => setSupName(e.target.value)}
-                    placeholder="Supplier Name *"
-                    className="rounded-lg border border-[#DCD0BA] bg-[#F7F2E8] px-3 py-2"
-                  />
-                  <input
-                    type="text"
-                    value={supCode}
-                    onChange={(e) => setSupCode(e.target.value.toUpperCase())}
-                    placeholder="Supplier Code (e.g. SUP-01) *"
-                    className="font-mono-num rounded-lg border border-[#DCD0BA] bg-[#F7F2E8] px-3 py-2 uppercase"
-                  />
-                  <input
-                    type="text"
-                    value={supContact}
-                    onChange={(e) => setSupContact(e.target.value)}
-                    placeholder="Contact Person"
-                    className="rounded-lg border border-[#DCD0BA] bg-[#F7F2E8] px-3 py-2"
-                  />
-                  <input
-                    type="email"
-                    value={supEmail}
-                    onChange={(e) => setSupEmail(e.target.value)}
-                    placeholder="Email"
-                    className="rounded-lg border border-[#DCD0BA] bg-[#F7F2E8] px-3 py-2"
-                  />
-                  <input
-                    type="text"
-                    value={supPhone}
-                    onChange={(e) => setSupPhone(e.target.value)}
-                    placeholder="Phone"
-                    className="rounded-lg border border-[#DCD0BA] bg-[#F7F2E8] px-3 py-2"
-                  />
-                  <input
-                    type="text"
-                    value={supTerms}
-                    onChange={(e) => setSupTerms(e.target.value)}
-                    placeholder="Payment Terms (NET_30)"
-                    className="rounded-lg border border-[#DCD0BA] bg-[#F7F2E8] px-3 py-2"
-                  />
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {state.warehouses.map((w) => {
-                    const checked = supWhIds.includes(w.id);
-                    return (
-                      <label
-                        key={w.id}
-                        className={`inline-flex cursor-pointer items-center gap-1 rounded border px-2 py-1 text-[11px] ${
-                          checked ? "border-[#1D4A35] bg-[#E2EFE6] text-[#15392D]" : "border-[#DCD0BA] bg-[#F7F2E8] text-[#5C7065]"
-                        }`}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() =>
-                            setSupWhIds((prev) =>
-                              prev.includes(w.id) ? prev.filter((id) => id !== w.id) : [...prev, w.id]
-                            )
-                          }
-                          className="h-3 w-3 accent-[#1D4A35]"
-                        />
-                        {w.code}
-                      </label>
-                    );
-                  })}
-                </div>
-                <button
-                  type="submit"
-                  disabled={busy || migrationPending}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#1D4A35] px-4 py-2 font-semibold text-[#FAF7F0] disabled:opacity-50"
-                >
-                  <Plus className="h-3.5 w-3.5" /> Save Supplier
-                </button>
-              </form>
-
-              <form onSubmit={handleLinkProduct} className="space-y-3 rounded-xl border border-[#DCD0BA] bg-[#FAF7F0] p-4 text-xs">
-                <div className="font-bold text-[#15392D]">Link Supplier ↔ Product Pricing &amp; Lead Time</div>
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  <select
-                    value={linkSupId}
-                    onChange={(e) => setLinkSupId(e.target.value)}
-                    className="rounded-lg border border-[#DCD0BA] bg-[#F7F2E8] px-3 py-2"
-                  >
-                    <option value="">Select Supplier *</option>
-                    {suppliers.filter((s) => s.status === "ACTIVE").map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.code} — {s.name}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    value={linkSkuId}
-                    onChange={(e) => setLinkSkuId(e.target.value)}
-                    className="rounded-lg border border-[#DCD0BA] bg-[#F7F2E8] px-3 py-2"
-                  >
-                    <option value="">Select Product / SKU *</option>
-                    {scopedSkus.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.sku_code} — {s.name}
-                      </option>
-                    ))}
-                  </select>
-                  <input
-                    type="number"
-                    min={0}
-                    value={linkPrice}
-                    onChange={(e) => setLinkPrice(Number(e.target.value))}
-                    placeholder="Agreed Price"
-                    className="font-mono-num rounded-lg border border-[#DCD0BA] bg-[#F7F2E8] px-3 py-2"
-                  />
-                  <div className="grid grid-cols-2 gap-2">
-                    <input
-                      type="number"
-                      min={1}
-                      value={linkMoq}
-                      onChange={(e) => setLinkMoq(Number(e.target.value))}
-                      placeholder="MOQ"
-                      className="font-mono-num rounded-lg border border-[#DCD0BA] bg-[#F7F2E8] px-3 py-2"
-                    />
-                    <input
-                      type="number"
-                      min={0}
-                      value={linkLeadDays}
-                      onChange={(e) => setLinkLeadDays(Number(e.target.value))}
-                      placeholder="Lead (d)"
-                      className="font-mono-num rounded-lg border border-[#DCD0BA] bg-[#F7F2E8] px-3 py-2"
-                    />
+          {(() => {
+            const activeCount = suppliers.filter((s) => s.status === "ACTIVE").length;
+            const totalCompleted = metrics.reduce((sum, m) => sum + (m.total_completed_orders ?? 0), 0);
+            const ratedOnTime = metrics.filter((m) => !m.insufficient_data && m.on_time_delivery_pct !== null);
+            const avgOnTime =
+              ratedOnTime.length > 0
+                ? Math.round(
+                    (ratedOnTime.reduce((s, m) => s + (m.on_time_delivery_pct ?? 0), 0) / ratedOnTime.length) * 10
+                  ) / 10
+                : null;
+            const ratedQuality = metrics.filter((m) => m.damaged_rejected_pct !== null);
+            const avgAcceptance =
+              ratedQuality.length > 0
+                ? Math.round(
+                    (100 -
+                      ratedQuality.reduce((s, m) => s + (m.damaged_rejected_pct ?? 0), 0) / ratedQuality.length) *
+                      10
+                  ) / 10
+                : null;
+            return (
+              <>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  <div className="rounded-xl border border-[#DCD0BA] bg-[#FAF7F0] p-3.5 text-xs">
+                    <div className="text-[10px] font-semibold tracking-wider text-[#5C7065] uppercase">
+                      Active Suppliers
+                    </div>
+                    <div className="font-mono-num mt-1 text-2xl font-bold text-[#15392D]">{activeCount}</div>
+                    <div className="mt-0.5 text-[11px] text-[#5C7065]">{suppliers.length} total registered</div>
+                  </div>
+                  <div className="rounded-xl border border-[#DCD0BA] bg-[#FAF7F0] p-3.5 text-xs">
+                    <div className="text-[10px] font-semibold tracking-wider text-[#5C7065] uppercase">
+                      Completed POs
+                    </div>
+                    <div className="font-mono-num mt-1 text-2xl font-bold text-[#15392D]">{totalCompleted}</div>
+                    <div className="mt-0.5 text-[11px] text-[#5C7065]">{visibleReceipts.length} goods receipts</div>
+                  </div>
+                  <div className="rounded-xl border border-[#DCD0BA] bg-[#FAF7F0] p-3.5 text-xs">
+                    <div className="text-[10px] font-semibold tracking-wider text-[#5C7065] uppercase">
+                      Quality Acceptance
+                    </div>
+                    <div className="font-mono-num mt-1 text-2xl font-bold text-[#1D4A35]">
+                      {avgAcceptance !== null ? `${avgAcceptance}%` : "—"}
+                    </div>
+                    <div className="mt-0.5 text-[11px] text-[#5C7065]">From inspected receipts</div>
+                  </div>
+                  <div className="rounded-xl border border-[#DCD0BA] bg-[#FAF7F0] p-3.5 text-xs">
+                    <div className="text-[10px] font-semibold tracking-wider text-[#5C7065] uppercase">
+                      Avg On-Time Delivery
+                    </div>
+                    <div className="font-mono-num mt-1 text-2xl font-bold text-[#15392D]">
+                      {avgOnTime !== null ? `${avgOnTime}%` : "—"}
+                    </div>
+                    <div className="mt-0.5 text-[11px] text-[#5C7065]">Suppliers with ≥3 POs</div>
                   </div>
                 </div>
-                <button
-                  type="submit"
-                  disabled={busy || migrationPending}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#1D4A35] px-4 py-2 font-semibold text-[#FAF7F0] disabled:opacity-50"
-                >
-                  Save Link ({supplierProducts.length} active)
-                </button>
-              </form>
-            </div>
-          ) : null}
 
-          <div className="rounded-xl border border-[#DCD0BA] bg-[#FAF7F0] p-4 text-xs">
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 font-bold text-[#15392D]">
-                <Award className="h-4 w-4 text-[#1D4A35]" />
-                <span>Automated Supplier Reliability &amp; Quality Intelligence</span>
-              </div>
-              <span className="text-[11px] text-[#5C7065]">
-                Calculated strictly from completed POs &amp; Goods Receipts. Click any row for full history.
-              </span>
-            </div>
-            {metrics.length === 0 ? (
-              <div className="text-[#5C7065]">No suppliers registered yet.</div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[740px] text-left">
-                  <thead className="border-b border-[#DCD0BA] text-[10px] font-semibold tracking-wider text-[#5C7065] uppercase">
-                    <tr>
-                      <th className="py-2 pr-3">Supplier</th>
-                      <th className="py-2 pr-3">Completed POs</th>
-                      <th className="py-2 pr-3">On-Time %</th>
-                      <th className="py-2 pr-3">Avg Delay</th>
-                      <th className="py-2 pr-3">Fulfilment %</th>
-                      <th className="py-2 pr-3">Damaged/Rej %</th>
-                      <th className="py-2 pr-3">Price Variance</th>
-                      {isAdminOrOwner ? <th className="py-2">Actions</th> : null}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#E6DEC8]">
-                    {metrics.map((m) => {
-                      const sup = suppliers.find((s) => s.id === m.supplier_id);
-                      const isSelected = selectedSupplierHistoryId === m.supplier_id;
-                      return (
-                        <tr
-                          key={m.supplier_id}
-                          onClick={() => setSelectedSupplierHistoryId(isSelected ? null : m.supplier_id)}
-                          className={`cursor-pointer transition-colors hover:bg-[#F7F2E8] ${
-                            isSelected ? "bg-[#EEE5D4]" : ""
-                          }`}
-                        >
-                          <td className="py-2.5 pr-3 font-semibold text-[#15392D]">
-                            <div>
-                              {m.supplier_code} — {m.supplier_name}
-                              {sup?.status === "INACTIVE" ? (
-                                <span className="ml-2 rounded bg-[#E6DEC8] px-1.5 py-0.5 text-[10px] text-[#5C7065]">
-                                  INACTIVE
-                                </span>
+                <SupplierQualityReportCharts
+                  suppliers={suppliers}
+                  metrics={metrics}
+                  receipts={visibleReceipts}
+                  selectedSupplierId={selectedSupplierHistoryId}
+                  onSelectSupplier={(sid) =>
+                    setSelectedSupplierHistoryId((prev) => (prev === sid ? null : sid))
+                  }
+                />
+
+                {metrics.length > 0 ? (
+                  <div className="space-y-2 rounded-xl border border-[#DCD0BA] bg-[#FAF7F0] p-4 text-xs">
+                    <div className="flex items-center justify-between">
+                      <div className="font-bold text-[#15392D]">Supplier Scorecards (Click a supplier for full history)</div>
+                      <span className="text-[11px] text-[#5C7065]">Updated automatically from Goods Receipts</span>
+                    </div>
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                      {metrics.map((m) => {
+                        const sup = suppliers.find((s) => s.id === m.supplier_id);
+                        const isSelected = selectedSupplierHistoryId === m.supplier_id;
+                        return (
+                          <div
+                            key={m.supplier_id}
+                            onClick={() => setSelectedSupplierHistoryId(isSelected ? null : m.supplier_id)}
+                            className={`cursor-pointer rounded-xl border p-3 transition-colors ${
+                              isSelected
+                                ? "border-[#1D4A35] bg-[#EEE5D4]"
+                                : "border-[#DCD0BA] bg-[#F7F2E8] hover:border-[#1D4A35]/50"
+                            }`}
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div>
+                                <div className="font-bold text-[#15392D]">
+                                  {m.supplier_code} — {m.supplier_name}
+                                </div>
+                                <div className="text-[10px] text-[#5C7065]">
+                                  {m.total_completed_orders} completed POs ·{" "}
+                                  {m.insufficient_data ? "Insufficient data (<3 POs)" : `${m.on_time_delivery_pct ?? 0}% on-time`}
+                                </div>
+                              </div>
+                              {isAdminOrOwner && sup ? (
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    void handleToggleSupStatus(sup);
+                                  }}
+                                  className="inline-flex shrink-0 items-center gap-1 rounded border border-[#DCD0BA] bg-[#FAF7F0] px-2 py-1 text-[10px] font-medium text-[#15392D]"
+                                >
+                                  {sup.status === "ACTIVE" ? (
+                                    <>
+                                      <PauseCircle className="h-3 w-3 text-[#C9331E]" /> Deactivate
+                                    </>
+                                  ) : (
+                                    <>
+                                      <PlayCircle className="h-3 w-3 text-[#1D4A35]" /> Activate
+                                    </>
+                                  )}
+                                </button>
                               ) : null}
                             </div>
-                            {m.insufficient_data ? (
-                              <div className="mt-0.5 text-[10px] font-medium text-[#8F611E]">
-                                Insufficient data to calculate supplier reliability.
-                              </div>
-                            ) : null}
-                          </td>
-                          <td className="font-mono-num py-2.5 pr-3">{m.total_completed_orders}</td>
-                          <td className="font-mono-num py-2.5 pr-3">
-                            {m.insufficient_data || m.on_time_delivery_pct === null
-                              ? "—"
-                              : `${m.on_time_delivery_pct}%`}
-                          </td>
-                          <td className="font-mono-num py-2.5 pr-3">{m.avg_delay_hours}h</td>
-                          <td className="font-mono-num py-2.5 pr-3">
-                            {m.fulfilment_pct !== null ? `${m.fulfilment_pct}%` : "—"}
-                          </td>
-                          <td className="font-mono-num py-2.5 pr-3">
-                            {m.damaged_rejected_pct !== null ? `${m.damaged_rejected_pct}%` : "—"}
-                          </td>
-                          <td className="font-mono-num py-2.5 pr-3">
-                            {m.price_variance_pct !== null ? `${m.price_variance_pct}%` : "Restricted"}
-                          </td>
-                          {isAdminOrOwner && sup ? (
-                            <td className="py-2.5" onClick={(e) => e.stopPropagation()}>
-                              <button
-                                type="button"
-                                disabled={busy}
-                                onClick={() => void handleToggleSupStatus(sup)}
-                                className="inline-flex items-center gap-1 rounded border border-[#DCD0BA] bg-[#FAF7F0] px-2 py-1 text-[10px] font-medium text-[#15392D]"
-                              >
-                                {sup.status === "ACTIVE" ? (
-                                  <>
-                                    <PauseCircle className="h-3 w-3 text-[#C9331E]" /> Deactivate
-                                  </>
-                                ) : (
-                                  <>
-                                    <PlayCircle className="h-3 w-3 text-[#1D4A35]" /> Activate
-                                  </>
-                                )}
-                              </button>
-                            </td>
-                          ) : null}
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : null}
+              </>
+            );
+          })()}
 
           {selectedSupplier ? (
             <div className="space-y-3 rounded-xl border border-[#1D4A35]/30 bg-[#FAF7F0] p-4 text-xs">
@@ -983,205 +879,78 @@ export default function ProcurementPage() {
 
       {/* TAB 2: RESTOCK / PURCHASE ORDERS */}
       {!loading && tab === "orders" && !isInventoryStaff ? (
-        <div className="space-y-5">
-          <form onSubmit={handleCreatePo} className="space-y-3 rounded-xl border border-[#DCD0BA] bg-[#FAF7F0] p-4 text-xs">
-            <div className="flex items-center justify-between">
-              <div className="font-bold text-[#15392D]">Create Restock / Purchase Order (Inbound Supplier Order)</div>
-              <span className="text-[11px] text-[#5C7065]">
-                Does not create an outbound shipment or assign a driver.
-              </span>
-            </div>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              <input
-                type="text"
-                value={poNumber}
-                onChange={(e) => setPoNumber(e.target.value.toUpperCase())}
-                placeholder="PO Reference *"
-                className="font-mono-num rounded-lg border border-[#DCD0BA] bg-[#F7F2E8] px-3 py-2"
-              />
-              <select
-                value={poWarehouseId}
-                onChange={(e) => setPoWarehouseId(e.target.value)}
-                className="rounded-lg border border-[#DCD0BA] bg-[#F7F2E8] px-3 py-2"
-              >
-                {scopedWarehouses.map((w) => (
-                  <option key={w.id} value={w.id}>
-                    {w.code} — {w.name}
-                  </option>
-                ))}
-              </select>
-              <select
-                value={poSupplierId}
-                onChange={(e) => setPoSupplierId(e.target.value)}
-                className="rounded-lg border border-[#DCD0BA] bg-[#F7F2E8] px-3 py-2"
-              >
-                <option value="">
-                  {suppliersForSelectedWarehouse.length === 0
-                    ? "No active suppliers assigned to this warehouse"
-                    : "Select Supplier *"}
-                </option>
-                {suppliersForSelectedWarehouse.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.code} — {s.name}
-                  </option>
-                ))}
-              </select>
+        <div className="space-y-4">
+          <div className="space-y-2 rounded-xl border border-[#DCD0BA] bg-[#FAF7F0] p-4 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="font-bold text-[#15392D]">
+                  Restock &amp; Purchase Orders ({visibleOrders.length})
+                </div>
+                <div className="text-[11px] text-[#5C7065]">
+                  Every item restocked from SKUs &amp; Inventory or Control Tower appears here automatically.
+                </div>
+              </div>
             </div>
 
-            <div className="space-y-2 rounded-lg border border-[#DCD0BA] bg-[#F7F2E8] p-3">
-              <div className="flex items-center justify-between">
-                <span className="font-semibold text-[#15392D]">Products Required</span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setPoLines((p) => [
-                      ...p,
-                      { key: `line-${Date.now()}-${p.length}`, sku_id: "", quantity_ordered: 25, unit_price: 100 },
-                    ])
-                  }
-                  className="inline-flex items-center gap-1 rounded border border-[#1D4A35] bg-[#FAF7F0] px-2 py-1 text-[11px] font-semibold text-[#1D4A35]"
-                >
-                  <Plus className="h-3 w-3" /> Add Product Row
-                </button>
+            {visibleOrders.length === 0 ? (
+              <div className="rounded-lg border border-[#DCD0BA] bg-[#F7F2E8] p-4 text-[#5C7065]">
+                No restock orders yet. Click <strong>Restock</strong> on any product in <strong>SKUs &amp; Inventory</strong> or <strong>Control Tower → Needs Attention</strong>.
               </div>
-              {poLines.map((line) => (
-                <div key={line.key} className="grid grid-cols-1 items-center gap-2 sm:grid-cols-12">
-                  <select
-                    value={line.sku_id}
-                    onChange={(e) => handlePoSkuChange(line.key, e.target.value)}
-                    className="rounded-lg border border-[#DCD0BA] bg-[#FAF7F0] px-3 py-2 sm:col-span-6"
-                  >
-                    <option value="">Select SKU *</option>
-                    {scopedSkus.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.sku_code} — {s.name}
-                      </option>
-                    ))}
-                  </select>
-                  <input
-                    type="number"
-                    min={1}
-                    value={line.quantity_ordered}
-                    onChange={(e) =>
-                      setPoLines((p) =>
-                        p.map((x) => (x.key === line.key ? { ...x, quantity_ordered: Number(e.target.value) } : x))
-                      )
-                    }
-                    placeholder="Qty *"
-                    className="font-mono-num rounded-lg border border-[#DCD0BA] bg-[#FAF7F0] px-3 py-2 sm:col-span-2"
-                  />
-                  <input
-                    type="number"
-                    min={0}
-                    value={line.unit_price}
-                    onChange={(e) =>
-                      setPoLines((p) =>
-                        p.map((x) => (x.key === line.key ? { ...x, unit_price: Number(e.target.value) } : x))
-                      )
-                    }
-                    placeholder="Unit Price *"
-                    className="font-mono-num rounded-lg border border-[#DCD0BA] bg-[#FAF7F0] px-3 py-2 sm:col-span-3"
-                  />
-                  <div className="flex justify-end sm:col-span-1">
-                    {poLines.length > 1 ? (
+            ) : (
+              visibleOrders.map((po) => (
+                <div
+                  key={po.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#DCD0BA] bg-[#F7F2E8] p-3"
+                >
+                  <div>
+                    <div className="font-semibold text-[#15392D]">
+                      <span className="font-mono-num">{po.po_number}</span> · {supNameById.get(po.supplier_id) ?? "Supplier"} →{" "}
+                      {whNameById.get(po.warehouse_id) ?? "Warehouse"}
+                    </div>
+                    <div className="text-[11px] text-[#5C7065]">
+                      Status: <strong>{po.status}</strong>
+                      {po.inbound_stage ? ` · Arrival: ${INBOUND_STAGE_LABEL[po.inbound_stage]}` : ""} ·{" "}
+                      {po.total_amount != null ? `${po.currency} ${po.total_amount}` : "Amount hidden"}
+                      {po.notes ? ` · ${po.notes}` : ""}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {po.status === "DRAFT" || po.status === "PENDING_APPROVAL" ? (
                       <button
                         type="button"
-                        onClick={() => setPoLines((p) => p.filter((x) => x.key !== line.key))}
-                        className="rounded p-1.5 text-[#C9331E] hover:bg-[#EEE5D4]"
-                        title="Remove line"
+                        disabled={busy}
+                        onClick={() => void handleApprovePo(po.id)}
+                        className="inline-flex items-center gap-1 rounded-lg bg-[#1D4A35] px-3 py-1.5 font-semibold text-[#FAF7F0]"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        <CheckCircle2 className="h-3.5 w-3.5" /> Approve &amp; Order
+                      </button>
+                    ) : null}
+                    {["APPROVED", "ORDERED", "PARTIALLY_RECEIVED"].includes(po.status) ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedPoId(po.id);
+                          setTab("receiving");
+                        }}
+                        className="rounded-lg border border-[#1D4A35] bg-[#DFE8D3] px-3 py-1.5 font-semibold text-[#1D4A35]"
+                      >
+                        Receive &amp; Inspect →
+                      </button>
+                    ) : null}
+                    {["DRAFT", "PENDING_APPROVAL", "APPROVED", "ORDERED"].includes(po.status) ? (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void handleCancelPo(po.id)}
+                        className="rounded-lg border border-[#DCD0BA] bg-[#FAF7F0] px-2.5 py-1.5 text-[11px] text-[#C9331E]"
+                      >
+                        Cancel
                       </button>
                     ) : null}
                   </div>
                 </div>
-              ))}
-            </div>
-
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              <label className="space-y-1">
-                <span className="text-[11px] font-medium text-[#5C7065]">Expected Arrival Date</span>
-                <input
-                  type="date"
-                  value={poExpectedDate}
-                  onChange={(e) => setPoExpectedDate(e.target.value)}
-                  className="w-full rounded-lg border border-[#DCD0BA] bg-[#F7F2E8] px-3 py-2"
-                />
-              </label>
-              <label className="space-y-1 sm:col-span-2">
-                <span className="text-[11px] font-medium text-[#5C7065]">Order Notes</span>
-                <input
-                  type="text"
-                  value={poNotes}
-                  onChange={(e) => setPoNotes(e.target.value)}
-                  placeholder="Optional instructions for supplier"
-                  className="w-full rounded-lg border border-[#DCD0BA] bg-[#F7F2E8] px-3 py-2"
-                />
-              </label>
-            </div>
-            <button
-              type="submit"
-              disabled={busy || migrationPending}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#1D4A35] px-4 py-2 font-semibold text-[#FAF7F0] disabled:opacity-50"
-            >
-              <Plus className="h-3.5 w-3.5" /> Create Restock Order
-            </button>
-          </form>
-
-          <div className="space-y-2 rounded-xl border border-[#DCD0BA] bg-[#FAF7F0] p-4 text-xs">
-            <div className="font-bold text-[#15392D]">Purchase Orders ({orders.length})</div>
-            {orders.map((po) => (
-              <div
-                key={po.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#DCD0BA] bg-[#F7F2E8] p-3"
-              >
-                <div>
-                  <div className="font-semibold text-[#15392D]">
-                    <span className="font-mono-num">{po.po_number}</span> · {supNameById.get(po.supplier_id) ?? "Supplier"} →{" "}
-                    {whNameById.get(po.warehouse_id) ?? "Warehouse"}
-                  </div>
-                  <div className="text-[11px] text-[#5C7065]">
-                    Status: <strong>{po.status}</strong>
-                    {po.inbound_stage ? ` · Arrival: ${INBOUND_STAGE_LABEL[po.inbound_stage]}` : ""} ·{" "}
-                    {po.total_amount != null ? `${po.currency} ${po.total_amount}` : "Amount hidden"}
-                  </div>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  {po.status === "DRAFT" || po.status === "PENDING_APPROVAL" ? (
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void handleApprovePo(po.id)}
-                      className="inline-flex items-center gap-1 rounded-lg bg-[#1D4A35] px-3 py-1.5 font-semibold text-[#FAF7F0]"
-                    >
-                      <CheckCircle2 className="h-3.5 w-3.5" /> Approve &amp; Order
-                    </button>
-                  ) : null}
-                  {["APPROVED", "ORDERED", "PARTIALLY_RECEIVED"].includes(po.status) ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedPoId(po.id);
-                        setTab("receiving");
-                      }}
-                      className="rounded-lg border border-[#1D4A35] bg-[#DFE8D3] px-3 py-1.5 font-semibold text-[#1D4A35]"
-                    >
-                      Receive Goods →
-                    </button>
-                  ) : null}
-                  {["DRAFT", "PENDING_APPROVAL", "APPROVED", "ORDERED"].includes(po.status) ? (
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void handleCancelPo(po.id)}
-                      className="rounded-lg border border-[#DCD0BA] bg-[#FAF7F0] px-2.5 py-1.5 text-[11px] text-[#C9331E]"
-                    >
-                      Cancel
-                    </button>
-                  ) : null}
-                </div>
-              </div>
-            ))}
+              ))
+            )}
           </div>
         </div>
       ) : null}
@@ -1241,10 +1010,21 @@ export default function ProcurementPage() {
                             : "Not specified"}
                         </strong>
                         {po.external_tracking_ref ? ` · Supplier Ref: ${po.external_tracking_ref}` : ""}
+                        {po.notes ? ` · ${po.notes}` : ""}
                       </div>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
+                      {po.status === "DRAFT" || po.status === "PENDING_APPROVAL" ? (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void handleApprovePo(po.id)}
+                          className="inline-flex items-center gap-1 rounded-lg bg-[#1D4A35] px-3 py-1.5 text-[11px] font-semibold text-[#FAF7F0]"
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" /> Approve &amp; Order
+                        </button>
+                      ) : null}
                       {!migration004Pending && canReceive && stage === "AWAITING_SUPPLIER" ? (
                         <>
                           <input
@@ -1396,14 +1176,22 @@ export default function ProcurementPage() {
                   disposition: "ACCEPTED" as ItemDisposition,
                   itemNotes: "",
                 };
-                const accounted = val.rec + val.dmg + val.rej;
+                const accounted = val.rec + val.dmg;
                 const missing = Math.max(0, outstanding - accounted);
+                const cellError =
+                  val.rec < 0 || val.dmg < 0
+                    ? "Quantities cannot be negative."
+                    : accounted > outstanding
+                      ? `Accepted + Damaged (${accounted}) exceeds outstanding (${outstanding}).`
+                      : null;
                 return (
                   <div
                     key={it.id}
-                    className="space-y-2 rounded-lg border border-[#DCD0BA] bg-[#F7F2E8] p-3"
+                    className={`space-y-2 rounded-lg border p-3 ${
+                      cellError ? "border-[#F2462E] bg-[#FDF1EE]" : "border-[#DCD0BA] bg-[#F7F2E8]"
+                    }`}
                   >
-                    <div className="grid grid-cols-1 items-center gap-2 sm:grid-cols-6">
+                    <div className="grid grid-cols-1 items-center gap-2 sm:grid-cols-5">
                       <div className="sm:col-span-2">
                         <div className="font-semibold text-[#15392D]">{skuNameById.get(it.sku_id) ?? it.sku_id}</div>
                         <div className="text-[11px] text-[#5C7065]">
@@ -1412,42 +1200,39 @@ export default function ProcurementPage() {
                         </div>
                       </div>
                       <label className="block">
-                        <span className="text-[10px] text-[#1D4A35] font-semibold">Accepted</span>
+                        <span className="font-semibold text-[10px] text-[#1D4A35]">Accepted</span>
                         <input
                           type="number"
                           min={0}
                           max={outstanding}
                           value={val.rec}
                           onChange={(e) =>
-                            setGrInputs((p) => ({ ...p, [it.id]: { ...val, rec: Number(e.target.value) } }))
+                            setGrInputs((p) => ({
+                              ...p,
+                              [it.id]: { ...val, rec: Number(e.target.value), rej: 0 },
+                            }))
                           }
-                          className="font-mono-num w-full rounded border border-[#DCD0BA] bg-[#FAF7F0] px-2 py-1"
+                          className={`font-mono-num w-full rounded border bg-[#FAF7F0] px-2 py-1 ${
+                            cellError ? "border-[#F2462E]" : "border-[#DCD0BA]"
+                          }`}
                         />
                       </label>
                       <label className="block">
-                        <span className="text-[10px] text-[#8F611E] font-semibold">Damaged</span>
+                        <span className="font-semibold text-[10px] text-[#8F611E]">Damaged</span>
                         <input
                           type="number"
                           min={0}
                           max={outstanding}
                           value={val.dmg}
                           onChange={(e) =>
-                            setGrInputs((p) => ({ ...p, [it.id]: { ...val, dmg: Number(e.target.value) } }))
+                            setGrInputs((p) => ({
+                              ...p,
+                              [it.id]: { ...val, dmg: Number(e.target.value), rej: 0 },
+                            }))
                           }
-                          className="font-mono-num w-full rounded border border-[#DCD0BA] bg-[#FAF7F0] px-2 py-1"
-                        />
-                      </label>
-                      <label className="block">
-                        <span className="text-[10px] text-[#C9331E] font-semibold">Rejected</span>
-                        <input
-                          type="number"
-                          min={0}
-                          max={outstanding}
-                          value={val.rej}
-                          onChange={(e) =>
-                            setGrInputs((p) => ({ ...p, [it.id]: { ...val, rej: Number(e.target.value) } }))
-                          }
-                          className="font-mono-num w-full rounded border border-[#DCD0BA] bg-[#FAF7F0] px-2 py-1"
+                          className={`font-mono-num w-full rounded border bg-[#FAF7F0] px-2 py-1 ${
+                            cellError ? "border-[#F2462E]" : "border-[#DCD0BA]"
+                          }`}
                         />
                       </label>
                       <label className="block">
@@ -1465,11 +1250,13 @@ export default function ProcurementPage() {
                           <option value="ACCEPTED">Accepted</option>
                           <option value="PARTIALLY_ACCEPTED">Partially Accepted</option>
                           <option value="DAMAGED">Damaged</option>
-                          <option value="REJECTED">Rejected</option>
                           <option value="DISCARDED">Discarded</option>
                         </select>
                       </label>
                     </div>
+                    {cellError ? (
+                      <div className="text-[11px] font-semibold text-[#C9331E]">{cellError}</div>
+                    ) : null}
                   </div>
                 );
               })}
@@ -1503,7 +1290,19 @@ export default function ProcurementPage() {
 
           <button
             type="submit"
-            disabled={busy || migrationPending || !selectedPoId}
+            disabled={
+              busy ||
+              migrationPending ||
+              !selectedPoId ||
+              poItems.some((it) => {
+                const outstanding = Math.max(
+                  0,
+                  it.quantity_ordered - it.quantity_received - it.quantity_damaged - it.quantity_rejected
+                );
+                const val = grInputs[it.id] ?? { rec: 0, dmg: 0 };
+                return val.rec < 0 || val.dmg < 0 || val.rec + val.dmg > outstanding;
+              })
+            }
             className="inline-flex items-center gap-1.5 rounded-lg bg-[#1D4A35] px-4 py-2 font-semibold text-[#FAF7F0] disabled:opacity-50"
           >
             <PackageCheck className="h-3.5 w-3.5" /> Record Goods Receipt &amp; Inspection
@@ -1512,7 +1311,13 @@ export default function ProcurementPage() {
       ) : null}
 
       {!loading && tab === "import" && isAdminOrOwner ? (
-        <BulkImportPanel suppliers={suppliers} skus={scopedSkus} onImported={loadAll} />
+        <BulkImportPanel
+          suppliers={suppliers}
+          skus={scopedSkus}
+          onImported={async () => {
+            await Promise.all([loadAll(), refreshFromDb()]);
+          }}
+        />
       ) : null}
     </div>
   );
