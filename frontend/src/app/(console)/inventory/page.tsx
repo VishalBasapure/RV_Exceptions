@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { SKU_CATALOG } from "@/lib/mockData";
+import { useRouter } from "next/navigation";
 import { useSupplyChain } from "@/components/Providers";
+import { createRestockPurchaseOrderFromInventory } from "@/lib/procurementService";
 import type { InventoryProjection, InventoryTransaction, InventoryTransactionType } from "@/types/domain";
 import { KpiCard } from "@/components/KpiCard";
 import { InfoEye } from "@/components/InfoEye";
@@ -59,6 +61,7 @@ function skuFriendlyName(code: string) {
 }
 
 export default function InventoryPredictorPage() {
+  const router = useRouter();
   const { state, scopedWarehouses, scopedInventory, executeRestock, receiveRestockOrder, consumeStock, refreshFromDb } = useSupplyChain();
   const toast = useToast();
   const orgId = state.saasContext?.organization?.id ?? "";
@@ -185,8 +188,38 @@ export default function InventoryPredictorPage() {
 
   const handleRestock = async (item: InventoryProjection) => {
     const qty = item.recommended_cases > 0 ? item.recommended_cases : 50;
+    const orgIdCur = state.saasContext?.organization?.id ?? "";
+    const wh =
+      scopedWarehouses.find((w) => w.code === item.location_code) ??
+      state.warehouses.find((w) => w.code === item.location_code);
+    const sku = state.skus.find((s) => s.sku_code === item.product_sku);
+
     setBusy(true);
     try {
+      if (orgIdCur && wh && sku) {
+        const res = await createRestockPurchaseOrderFromInventory({
+          orgId: orgIdCur,
+          warehouseId: wh.id,
+          skuId: sku.id,
+          skuCode: item.product_sku,
+          quantity: qty,
+          canAutoApprove: role === "OWNER" || role === "ADMIN",
+          fallbackUnitPrice: sku.purchase_price ?? 0,
+        });
+        if (res.created) {
+          toast.success(
+            `Purchase Order ${res.po.po_number} created in Procurement (${qty} cases of ${skuLabel(item.product_sku)}).`,
+            { href: "/procurement?tab=incoming", hrefLabel: "Receive & Inspect →" }
+          );
+          return;
+        }
+        if (res.reason === "NO_SUPPLIER_FOR_WAREHOUSE") {
+          toast.info("Assign or select a supplier for this warehouse in Procurement to complete the PO.");
+          router.push(`/procurement?tab=orders&warehouse_id=${wh.id}&sku_id=${sku.id}&qty=${qty}`);
+          return;
+        }
+      }
+
       await executeRestock(item.location_id, item.product_sku, qty, item.recommended_priority);
       toast.success(
         `Restock request received: ${qty} cases of ${skuLabel(item.product_sku)}. Your warehouse will receive the item soon.`
