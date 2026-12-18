@@ -1,4 +1,191 @@
-export type UserRole = "ADMIN" | "OPERATOR" | "VIEWER";
+export type UserRole =
+  | "OWNER"
+  | "MANAGER"
+  | "INVENTORY_STAFF"
+  | "DRIVER"
+  | "ADMIN"
+  | "OPERATOR"
+  | "VIEWER";
+
+export type SaaSRole = "OWNER" | "ADMIN" | "MANAGER" | "INVENTORY_STAFF" | "DRIVER";
+
+export type IndustryType =
+  | "E-commerce"
+  | "Retail Distribution"
+  | "Manufacturing"
+  | "Logistics"
+  | "Paper Distribution"
+  | "Wholesale"
+  | "FMCG"
+  | "Other";
+
+export interface Organization {
+  id: string;
+  name: string;
+  slug: string;
+  industry: string;
+  company_size?: string | null;
+  description?: string | null;
+  logo_url?: string | null;
+  official_email?: string | null;
+  contact_number?: string | null;
+  website?: string | null;
+  country: string;
+  state?: string | null;
+  city?: string | null;
+  address?: string | null;
+  postal_code?: string | null;
+  default_currency?: string | null;
+  timezone: string;
+  onboarding_completed: boolean;
+  onboarding_completed_at?: string | null;
+  setup_version: number;
+  created_at?: string;
+}
+
+export interface OrganizationSettings {
+  organization_id: string;
+  delivery_workflow: ShipmentStatus[];
+  default_priority: Priority;
+  driver_assignment_mode: "AUTO" | "MANUAL";
+  tracking_interval_seconds: number;
+  enable_proof_of_delivery: boolean;
+  allow_negative_stock?: boolean;
+}
+
+export interface Warehouse {
+  id: string;
+  organization_id: string;
+  legacy_location_id?: string | null;
+  name: string;
+  code: string;
+  warehouse_type: "WAREHOUSE" | "HUB" | "BRANCH" | "FULFILLMENT_CENTER";
+  address?: string | null;
+  city?: string | null;
+  state?: string | null;
+  country: string;
+  lat: number;
+  lng: number;
+  contact_person?: string | null;
+  contact_number?: string | null;
+  operating_hours?: string | null;
+  capacity_cases: number;
+  status: "ACTIVE" | "INACTIVE";
+  created_at?: string;
+}
+
+export interface OrganizationMember {
+  id: string;
+  organization_id: string;
+  user_id: string;
+  role: SaaSRole;
+  status: "ACTIVE" | "INVITED" | "SUSPENDED";
+  display_name?: string | null;
+  joined_at?: string;
+  profile?: {
+    id: string;
+    full_name: string;
+    email: string;
+    avatar_url?: string | null;
+  } | null;
+}
+
+export interface WarehouseManagerAssignment {
+  id: string;
+  organization_id: string;
+  warehouse_id: string;
+  manager_user_id: string;
+  can_manage_inventory: boolean;
+  can_dispatch: boolean;
+  can_adjust_stock?: boolean;
+  can_transfer_stock?: boolean;
+  can_manage_products?: boolean;
+  can_manage_suppliers?: boolean;
+  can_create_po?: boolean;
+  can_approve_po?: boolean;
+  can_manage_drivers?: boolean;
+  can_view_gps?: boolean;
+  can_view_evidence?: boolean;
+  can_manage_shipments?: boolean;
+  can_view_financials?: boolean;
+  can_approve_ai?: boolean;
+  can_export_reports?: boolean;
+  created_at?: string;
+}
+
+export interface SkuItem {
+  id: string;
+  organization_id: string;
+  sku_code: string;
+  name: string;
+  category: string;
+  unit: string;
+  description?: string | null;
+  case_weight_kg: number;
+  barcode?: string | null;
+  image_url?: string | null;
+  purchase_price?: number | null;
+  selling_price?: number | null;
+  preferred_supplier_id?: string | null;
+  reorder_level?: number | null;
+  max_stock_level?: number | null;
+  lead_time_days?: number | null;
+  industry_template?: string | null;
+  active: boolean;
+}
+
+export interface InvitationItem {
+  id: string;
+  organization_id: string;
+  invited_name: string;
+  invited_email?: string | null;
+  assigned_role: "ADMIN" | "MANAGER" | "INVENTORY_STAFF" | "DRIVER";
+  assigned_warehouse_ids: string[];
+  status: "PENDING" | "ACCEPTED" | "EXPIRED" | "REVOKED";
+  accepted_by?: string | null;
+  expires_at: string;
+  created_at: string;
+}
+
+export interface ActivityLogItem {
+  id: string;
+  organization_id: string;
+  user_id: string;
+  user_name: string;
+  role: string;
+  warehouse_id?: string | null;
+  activity_type: string;
+  entity_type: string;
+  entity_id?: string | null;
+  previous_data?: Record<string, unknown> | null;
+  new_data?: Record<string, unknown> | null;
+  created_at: string;
+}
+
+export interface SaaSContext {
+  authenticated: boolean;
+  has_organization: boolean;
+  onboarding_completed: boolean;
+  migration_required?: boolean;
+  migration_error?: string;
+  profile?: {
+    id: string;
+    full_name: string;
+    email: string;
+    avatar_url?: string | null;
+  };
+  membership?: {
+    id: string;
+    organization_id: string;
+    role: SaaSRole;
+    status: "ACTIVE" | "INVITED" | "SUSPENDED";
+  };
+  organization?: Organization;
+  settings?: OrganizationSettings;
+  permissions?: Record<string, boolean>;
+  assigned_warehouse_ids?: string[];
+  warehouses?: Warehouse[];
+}
 
 export type DataSource = "SIMULATED" | "MANUAL" | "DEVICE" | "API";
 
@@ -63,6 +250,7 @@ export interface User {
   full_name: string;
   role: UserRole;
   branch_id?: string | null;
+  avatar_url?: string | null;
 }
 
 export interface HubLocation {
@@ -266,12 +454,55 @@ export interface IntegrityResult {
 
 export interface CreateShipmentInput {
   origin_id: string;
-  destination_id: string;
+  destination_id?: string;
+  custom_destination?: {
+    name: string;
+    code?: string;
+    lat: number;
+    lng: number;
+  };
   product_sku: string;
   quantity_cases: number;
   weight_kg: number;
   priority: Priority;
   promised_in_hours: number;
+  vehicle_id?: string | null;
+  driver_user_id?: string | null;
+  initial_status?: ShipmentStatus;
+  initial_progress_pct?: number;
+  data_source?: DataSource;
+  note?: string;
+}
+
+export interface UpsertInventoryInput {
+  location_id: string;
+  product_sku: string;
+  on_hand_cases: number;
+  daily_demand_cases: number;
+  lead_time_hours: number;
+  target_stock_cases: number;
+  safety_stock_cases?: number;
+}
+
+export interface UpdateDeliveryProgressInput {
+  shipment_id: string;
+  status?: ShipmentStatus;
+  progress_pct?: number;
+  note?: string;
+}
+
+export interface SupabaseSchemaStatus {
+  ready: boolean;
+  checkedAt: string;
+  error?: string;
+}
+
+export interface CacheSyncHealth {
+  status: "SYNCED" | "SYNCING" | "QUEUED" | "OFFLINE" | "ERROR";
+  pendingCount: number;
+  lastSyncedAt: string | null;
+  lastDbLatencyMs: number | null;
+  lastError: string | null;
 }
 
 export interface PostEventInput {
@@ -406,4 +637,210 @@ export interface AgentStatus {
 export interface AgentChatTurn {
   role: "user" | "assistant";
   text: string;
+}
+
+
+// ---------------------------------------------------------------- Procurement, Inventory Ledger & R2 Evidence
+
+export interface Supplier {
+  id: string;
+  organization_id: string;
+  name: string;
+  code: string;
+  contact_person?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  address?: string | null;
+  lat?: number | null;
+  lng?: number | null;
+  payment_terms?: string | null;
+  status: "ACTIVE" | "INACTIVE";
+  notes?: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface SupplierProduct {
+  id: string;
+  organization_id: string;
+  supplier_id: string;
+  sku_id: string;
+  agreed_purchase_price?: number | null;
+  min_order_qty: number;
+  expected_lead_time_days: number;
+  is_preferred: boolean;
+  active: boolean;
+}
+
+export interface SupplierPerformanceMetric {
+  organization_id: string;
+  supplier_id: string;
+  supplier_name: string;
+  supplier_code: string;
+  total_completed_orders: number;
+  on_time_orders: number;
+  late_orders: number;
+  on_time_delivery_pct: number | null;
+  avg_delay_hours: number;
+  fulfilment_pct: number | null;
+  damaged_rejected_pct: number | null;
+  price_variance_pct: number | null;
+  insufficient_data: boolean;
+}
+
+export interface SupplierWarehouse {
+  id: string;
+  organization_id: string;
+  supplier_id: string;
+  warehouse_id: string;
+  is_primary: boolean;
+  created_at?: string;
+}
+
+export type InboundDeliveryStage =
+  | "AWAITING_SUPPLIER"
+  | "SUPPLIER_DISPATCHED"
+  | "ARRIVED_AT_WAREHOUSE"
+  | "RECEIVING_IN_PROGRESS"
+  | "RECEIVED"
+  | "CANCELLED";
+
+export type ProductCondition = "GOOD" | "MINOR_DAMAGE" | "DAMAGED" | "SPOILED" | "MIXED";
+export type PackagingCondition = "INTACT" | "TORN" | "CRUSHED" | "WET" | "UNSEALED";
+export type ItemDisposition = "ACCEPTED" | "PARTIALLY_ACCEPTED" | "DAMAGED" | "REJECTED" | "DISCARDED";
+
+export type PurchaseOrderStatus =
+  | "DRAFT"
+  | "PENDING_APPROVAL"
+  | "APPROVED"
+  | "ORDERED"
+  | "PARTIALLY_RECEIVED"
+  | "RECEIVED"
+  | "CANCELLED";
+
+export interface PurchaseOrder {
+  id: string;
+  organization_id: string;
+  supplier_id: string;
+  warehouse_id: string;
+  po_number: string;
+  status: PurchaseOrderStatus;
+  order_date: string;
+  expected_delivery_date?: string | null;
+  currency: string;
+  total_amount?: number | null;
+  notes?: string | null;
+  approved_by?: string | null;
+  approved_at?: string | null;
+  inbound_stage?: InboundDeliveryStage | null;
+  supplier_dispatched_at?: string | null;
+  arrived_at_warehouse_at?: string | null;
+  external_tracking_ref?: string | null;
+  created_by?: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface PurchaseOrderItem {
+  id: string;
+  organization_id: string;
+  purchase_order_id: string;
+  sku_id: string;
+  quantity_ordered: number;
+  quantity_received: number;
+  quantity_damaged: number;
+  quantity_rejected: number;
+  unit_price?: number | null;
+  agreed_unit_price?: number | null;
+}
+
+export interface GoodsReceiptItem {
+  id: string;
+  organization_id: string;
+  goods_receipt_id: string;
+  purchase_order_item_id: string;
+  sku_id: string;
+  quantity_ordered: number;
+  quantity_received: number;
+  quantity_damaged: number;
+  quantity_rejected: number;
+  disposition?: ItemDisposition;
+  missing_quantity?: number;
+  item_notes?: string | null;
+  created_at?: string;
+}
+
+export interface GoodsReceipt {
+  id: string;
+  organization_id: string;
+  purchase_order_id: string;
+  warehouse_id: string;
+  receipt_number: string;
+  actual_arrival_at: string;
+  inspection_result: "PASSED" | "PARTIAL_ISSUE" | "REJECTED";
+  product_condition?: ProductCondition;
+  packaging_condition?: PackagingCondition;
+  meets_standard?: boolean;
+  damage_observations?: string | null;
+  rejection_reason?: string | null;
+  discard_reason?: string | null;
+  notes?: string | null;
+  document_object_keys: string[];
+  received_by: string;
+  idempotency_key: string;
+  created_at: string;
+  items?: GoodsReceiptItem[];
+}
+
+export type InventoryTransactionType =
+  | "OPENING_STOCK"
+  | "STOCK_RECEIVED"
+  | "STOCK_ISSUED"
+  | "STOCK_TRANSFERRED"
+  | "STOCK_DAMAGED"
+  | "STOCK_RETURNED"
+  | "STOCK_ADJUSTED"
+  | "STOCK_RESERVED"
+  | "STOCK_RELEASED";
+
+export interface InventoryTransaction {
+  id: string;
+  organization_id: string;
+  warehouse_id: string;
+  sku_id: string;
+  transaction_type: InventoryTransactionType;
+  quantity: number;
+  previous_quantity: number;
+  new_quantity: number;
+  unit: string;
+  stock_valuation?: number | null;
+  reference_document?: string | null;
+  related_shipment_id?: string | null;
+  related_purchase_order_id?: string | null;
+  reason: string;
+  idempotency_key?: string | null;
+  performed_by?: string | null;
+  occurred_at: string;
+}
+
+export type EvidenceType = "PACKING" | "PICKUP" | "DELIVERY";
+
+export interface ShipmentEvidence {
+  id: string;
+  organization_id: string;
+  shipment_id: string;
+  evidence_type: EvidenceType;
+  storage_provider: "CLOUDFLARE_R2";
+  bucket_name: string;
+  object_key: string;
+  mime_type: string;
+  file_size_bytes: number;
+  uploaded_by: string;
+  verified_r2: boolean;
+  verification_checked_at?: string | null;
+  gps_lat?: number | null;
+  gps_lng?: number | null;
+  gps_accuracy_m?: number | null;
+  captured_at: string;
+  uploaded_at: string;
 }

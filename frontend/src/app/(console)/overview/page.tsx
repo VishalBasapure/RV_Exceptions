@@ -1,15 +1,16 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "@/lib/api";
+import { api, IS_SUPABASE_MODE } from "@/lib/api";
+import { useSupplyChain } from "@/components/Providers";
 import { formatRelativeMinutes } from "@/lib/format";
-import { useEnabledWarehouses } from "@/lib/warehousePrefs";
-import { KpiCard } from "@/components/KpiCard";
 import { FleetMap } from "@/components/FleetMap";
+import { InfoEye } from "@/components/InfoEye";
+import { useToast } from "@/components/Toast";
 import { Ticker } from "@/components/Ticker";
+import { SupplyChainControlModal, type ControlTab } from "@/components/SupplyChainControlModal";
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -17,67 +18,55 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  Gauge,
+  Database,
   MapPin,
   Package,
+  PackagePlus,
+  RefreshCw,
   Truck,
   Warehouse,
 } from "lucide-react";
-
-const WAREHOUSE_SLIDES = [
-  { code: "BLR", name: "Peenya Warehouse (WH-BLR)", location: "Bengaluru West", baseUtil: 78 },
-  { code: "ECP", name: "Electronic City Hub (WH-ECP)", location: "Bengaluru South", baseUtil: 64 },
-  { code: "WFD", name: "Whitefield Branch (WH-WFD)", location: "Bengaluru East", baseUtil: 71 },
-  { code: "MYS", name: "Mysuru Branch (WH-MYS)", location: "Mysuru", baseUtil: 58 },
-  { code: "TUM", name: "Tumakuru Hub (WH-TUM)", location: "Tumakuru", baseUtil: 61 },
-];
 
 type MapFilterTab = "ALL" | "IN_TRANSIT" | "DELAYED" | "DELIVERED";
 
 export default function OverviewPage() {
   const router = useRouter();
-  const queryClient = useQueryClient();
-  const { enabledCodes, multiWarehouseEnabled } = useEnabledWarehouses();
-  const [includeSimulated, setIncludeSimulated] = useState(true);
+  const toast = useToast();
+  const {
+    state,
+    hydrated,
+    scopedWarehouses,
+    scopedShipments,
+    scopedInventory,
+    scopedOverviewStats,
+    selectedWarehouseId,
+    executeRestock,
+    refreshFromDb,
+  } = useSupplyChain();
+
+  const role = state.saasContext?.membership?.role;
+  useEffect(() => {
+    if (role === "INVENTORY_STAFF") {
+      router.replace("/inventory");
+    }
+  }, [role, router]);
+
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [mapTab, setMapTab] = useState<MapFilterTab>("ALL");
   const [whIndex, setWhIndex] = useState(0);
   const [midTab, setMidTab] = useState<"CHART" | "FEED">("CHART");
+  const [controlOpen, setControlOpen] = useState(false);
+  const [controlTab, setControlTab] = useState<ControlTab>("delivery");
+  const [positionBusy, setPositionBusy] = useState(false);
 
-  const { data: stats, isLoading: statsLoading, isError, refetch } = useQuery({
-    queryKey: ["stats", "overview", includeSimulated],
-    queryFn: () => api.getOverviewStats(includeSimulated),
-  });
+  const schemaStatus = state.schemaStatus;
+  const stats = scopedOverviewStats;
+  const shipments = scopedShipments;
+  const simStatus = state.simStatus;
+  const ticker = state.ticker;
+  const invForecast = state.forecast;
 
-  const { data: shipments = [] } = useQuery({
-    queryKey: ["shipments", { includeSimulated }],
-    queryFn: async () => {
-      const list = await api.getShipments();
-      return includeSimulated ? list : list.filter((s) => s.data_source !== "SIMULATED");
-    },
-  });
-
-  const { data: simStatus } = useQuery({
-    queryKey: ["sim", "status"],
-    queryFn: () => api.getSimStatus(),
-  });
-
-  const { data: ticker = [] } = useQuery({
-    queryKey: ["ticker"],
-    queryFn: () => api.getTicker(),
-  });
-
-  const { data: invForecast } = useQuery({
-    queryKey: ["inventory", "forecast"],
-    queryFn: () => api.getInventoryForecast(),
-  });
-
-  const { data: allInventory = [] } = useQuery({
-    queryKey: ["inventory"],
-    queryFn: () => api.getInventory(),
-  });
-
-  const clockNow = simStatus?.sim_now ?? new Date().toISOString();
+  const clockNow = simStatus.sim_now;
 
   const mapShipments = useMemo(() => {
     if (mapTab === "ALL") return shipments;
@@ -110,12 +99,7 @@ export default function OverviewPage() {
     mapShipments[0] ??
     null;
 
-  // Live Inventory Health Distribution for Donut (scoped to enabled warehouses)
-  const scopedInventory = useMemo(
-    () => allInventory.filter((i) => enabledCodes.includes(i.location_code)),
-    [allInventory, enabledCodes]
-  );
-
+  // Live Inventory Health Distribution for Donut (scoped to active warehouse filter)
   const healthCounts = useMemo(() => {
     if (scopedInventory.length > 0) {
       const total = Math.max(1, scopedInventory.length);
@@ -164,45 +148,78 @@ export default function OverviewPage() {
   }, [shipments]);
 
   const activeSlides = useMemo(() => {
-    const filtered = WAREHOUSE_SLIDES.filter((w) => enabledCodes.includes(w.code));
-    return filtered.length > 0 ? filtered : [WAREHOUSE_SLIDES[0]];
-  }, [enabledCodes]);
+    const baseList =
+      selectedWarehouseId === "ALL"
+        ? scopedWarehouses
+        : scopedWarehouses.filter((w) => w.id === selectedWarehouseId);
+
+    if (baseList.length === 0) {
+      return [
+        {
+          id: "default-wh",
+          code: "WH",
+          name: "Primary Organization Warehouse",
+          location: state.saasContext?.organization?.city ?? "Configured Workspace",
+          capacity: 5000,
+        },
+      ];
+    }
+
+    return baseList.map((w) => ({
+      id: w.id,
+      code: w.code,
+      name: `${w.name} (${w.code})`,
+      location: [w.city, w.state].filter(Boolean).join(", ") || w.warehouse_type,
+      capacity: Math.max(100, w.capacity_cases),
+    }));
+  }, [scopedWarehouses, selectedWarehouseId, state.saasContext]);
 
   const currentWh = activeSlides[whIndex % activeSlides.length];
-  const whActiveCount = shipments.filter(
-    (s) => (s.origin_code === currentWh.code || s.destination_code === currentWh.code) && s.current_status !== "DELIVERED"
-  ).length;
-  const whUtilPct = Math.min(96, currentWh.baseUtil + whActiveCount * 2);
+  const whOnHand = scopedInventory
+    .filter((i) => i.location_code === currentWh.code)
+    .reduce((sum, i) => sum + i.on_hand_cases, 0);
+  const whUtilPct = Math.min(98, Math.max(whOnHand > 0 ? 12 : 0, Math.round((whOnHand / currentWh.capacity) * 100)));
 
   const topInsight = needsAttention[0] ?? null;
   const topRestock = scopedInventory.find((i) => i.recommended_cases > 0) ?? null;
 
   const handleQuickRestock = async () => {
     if (!topRestock) return;
-    const res = await api.executeRestock(
-      topRestock.location_id,
-      topRestock.product_sku,
-      topRestock.recommended_cases,
-      topRestock.recommended_priority
-    );
-    await queryClient.invalidateQueries();
-    router.push(`/shipments/${res.shipment_id}`);
+    try {
+      await executeRestock(
+        topRestock.location_id,
+        topRestock.product_sku,
+        topRestock.recommended_cases,
+        topRestock.recommended_priority
+      );
+      toast.success(
+        `Restock order received (${topRestock.recommended_cases} cases of ${topRestock.product_sku}). Your warehouse will receive the item soon.`,
+        { href: "/inventory", hrefLabel: "Mark received →" }
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to place restock order");
+    }
   };
 
-  if (isError) {
-    return (
-      <div className="rounded-xl border border-[#F3C0B8] bg-[#FBEAE6] p-6 text-xs">
-        <div className="font-semibold text-[#C9331E]">Failed to load overview telemetry</div>
-        <button
-          type="button"
-          onClick={() => refetch()}
-          className="mt-3 rounded-lg border border-[#DCD0BA] bg-[#FAF7F0] px-3 py-1.5 font-medium text-[#15392D] hover:border-[#1D4A35]"
-        >
-          Retry
-        </button>
-      </div>
-    );
-  }
+  const handleAdvanceWarehouseStage = async (shipmentId: string, eventType: "PACKED" | "DISPATCHED") => {
+    setPositionBusy(true);
+    try {
+      await api.postEvent(shipmentId, {
+        event_type: eventType,
+        channel: "WAREHOUSE_SCAN",
+        occurred_at: new Date().toISOString(),
+        note: eventType === "PACKED" ? "Packed at warehouse" : "Handed off to driver & shipped",
+        idempotency_key: `wh-${shipmentId}-${eventType}-${Date.now()}`,
+      });
+      toast.success(eventType === "PACKED" ? "Marked Packed at Warehouse" : "Shipped & handed to driver");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to update stage");
+    } finally {
+      setPositionBusy(false);
+    }
+  };
+
+  void hydrated;
 
   // Donut SVG math
   const radius = 44;
@@ -221,61 +238,62 @@ export default function OverviewPage() {
           <p className="text-xs text-[#5C7065]">Plan, procure, move and fulfill — with real-time intelligence.</p>
         </div>
 
-        <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[#DCD0BA] bg-[#F7F2E8] px-3 py-1.5 text-xs font-medium text-[#15392D]">
-          <input
-            type="checkbox"
-            checked={includeSimulated}
-            onChange={(e) => setIncludeSimulated(e.target.checked)}
-            className="accent-[#1D4A35]"
-          />
-          <span>Include simulated shipments</span>
-        </label>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setControlTab("delivery");
+              setControlOpen(true);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#1D4A35] px-3 py-1.5 text-xs font-semibold text-[#EEE5D4] shadow-xs hover:bg-[#15392D]"
+          >
+            <Truck className="h-3.5 w-3.5" />
+            Log Delivery
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setControlTab("stock");
+              setControlOpen(true);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#1D4A35] bg-[#FAF7F0] px-3 py-1.5 text-xs font-semibold text-[#15392D] hover:bg-[#DFE8D3]"
+          >
+            <PackagePlus className="h-3.5 w-3.5 text-[#1D4A35]" />
+            Record Stock
+          </button>
+        </div>
       </div>
 
-      {/* Row 1 — 4 Compact KPI Cards */}
-      {statsLoading || !stats ? (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="h-24 animate-pulse rounded-xl border border-[#DCD0BA] bg-[#F7F2E8]" />
-          ))}
+      {IS_SUPABASE_MODE && schemaStatus && !schemaStatus.ready ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#F3C0B8] bg-[#FBEAE6] px-4 py-3 text-xs text-[#15392D]">
+          <div className="flex items-start gap-2.5">
+            <Database className="mt-0.5 h-4 w-4 shrink-0 text-[#C9331E]" />
+            <div>
+              <div className="font-semibold text-[#C9331E]">
+                Supabase schema not initialized yet
+              </div>
+              <div className="mt-0.5 text-[#5C7065]">
+                Connected to Supabase, but multi-tenant tables were not found. Run{" "}
+                <code className="rounded bg-[#FAF7F0] px-1.5 py-0.5 font-mono text-[11px] text-[#15392D]">
+                  supabase/migrations/002_multi_tenant_saas.sql
+                </code>{" "}
+                once in your Supabase SQL Editor to enable tenant-isolated storage & RLS policies.
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              void refreshFromDb();
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCD0BA] bg-[#FAF7F0] px-3 py-1.5 font-semibold text-[#15392D] hover:border-[#1D4A35]"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            Re-check Connection
+          </button>
         </div>
-      ) : (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <KpiCard
-            label="Total Shipments"
-            value={stats.total}
-            sublabel={`${stats.in_transit} active on road`}
-            icon={<Package className="h-5 w-5" />}
-            sparkline={[8, 9, 10, 11, 10, 12, stats.total]}
-            onClick={() => router.push("/shipments")}
-          />
-          <KpiCard
-            label="Delivered Orders"
-            value={stats.delivered}
-            sublabel="Confirmed branch receipts"
-            icon={<CheckCircle2 className="h-5 w-5" />}
-            sparkline={[1, 1, 2, 2, 3, 3, Math.max(1, stats.delivered)]}
-            onClick={() => router.push("/shipments?status=DELIVERED")}
-          />
-          <KpiCard
-            label="At-Risk & Delayed"
-            value={stats.needs_attention}
-            accent={stats.needs_attention > 0 ? "risk" : "default"}
-            sublabel={`${stats.delayed} delayed · ${stats.open_alerts} open alerts`}
-            icon={<AlertTriangle className="h-5 w-5" />}
-            sparkline={[1, 2, 1, 3, 2, 3, Math.max(1, stats.needs_attention)]}
-            onClick={() => router.push("/alerts")}
-          />
-          <KpiCard
-            label="On-Time Fill Rate"
-            value={`${stats.on_time_pct}%`}
-            sublabel="SLA compliance target"
-            icon={<Gauge className="h-5 w-5" />}
-            sparkline={[88, 90, 89, 92, 91, 93, stats.on_time_pct]}
-            onClick={() => router.push("/sustainability")}
-          />
-        </div>
-      )}
+      ) : null}
 
       {/* Row 2 — Live Shipments (8 cols) + Warehouse Utilization (4 cols) */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
@@ -284,6 +302,10 @@ export default function OverviewPage() {
             <div className="flex items-center gap-2">
               <Truck className="h-4 w-4 text-[#1D4A35]" />
               <h2 className="text-sm font-semibold text-[#15392D]">Live Shipments</h2>
+              <InfoEye
+                title="Live Fleet Map"
+                description="Shows real-time GPS pins from mobile drivers (source=DEVICE) and manual route progress updates across your warehouses."
+              />
             </div>
 
             <div className="flex items-center gap-2">
@@ -373,6 +395,37 @@ export default function OverviewPage() {
                     View details →
                   </Link>
                 </div>
+                {selectedShipment.current_status !== "DELIVERED" &&
+                selectedShipment.current_status !== "CANCELLED" ? (
+                  <div className="mt-2.5 flex items-center justify-between gap-1.5 border-t border-[#E3DAC7] pt-2 text-[10px]">
+                    <span className="font-mono-num font-medium text-[#5C7065]">
+                      GPS: {selectedShipment.route_progress_km}/{selectedShipment.planned_distance_km} km
+                    </span>
+                    <div className="flex items-center gap-1">
+                      {selectedShipment.current_status === "ORDER_PLACED" ? (
+                        <button
+                          type="button"
+                          disabled={positionBusy}
+                          onClick={() => handleAdvanceWarehouseStage(selectedShipment.id, "PACKED")}
+                          className="rounded bg-[#1D4A35] px-2.5 py-0.5 font-semibold text-[#EEE5D4] hover:bg-[#15392D] disabled:opacity-50"
+                        >
+                          Mark Packed
+                        </button>
+                      ) : selectedShipment.current_status === "PACKED_AT_WAREHOUSE" ? (
+                        <button
+                          type="button"
+                          disabled={positionBusy}
+                          onClick={() => handleAdvanceWarehouseStage(selectedShipment.id, "DISPATCHED")}
+                          className="rounded bg-[#1D4A35] px-2.5 py-0.5 font-semibold text-[#EEE5D4] hover:bg-[#15392D] disabled:opacity-50"
+                        >
+                          Mark Shipped
+                        </button>
+                      ) : (
+                        <span className="font-medium text-[#1D4A35]">Live Driver GPS</span>
+                      )}
+                    </div>
+                  </div>
+                ) : null}
               </div>
             ) : null}
           </div>
@@ -384,13 +437,21 @@ export default function OverviewPage() {
             <div className="flex items-center gap-2">
               <Warehouse className="h-4 w-4 text-[#1D4A35]" />
               <h2 className="text-sm font-semibold text-[#15392D]">Warehouse Utilization</h2>
+              <InfoEye
+                title="Warehouse Utilization"
+                description="Calculated from total SKU units on shelf divided by the warehouse's configured capacity limit."
+              />
             </div>
-            <Link
-              href="/settings"
-              className="inline-flex items-center gap-1 text-xs font-medium text-[#1D4A35] hover:underline"
-            >
-              {multiWarehouseEnabled ? `${activeSlides.length} active` : "Add warehouses"} <ArrowUpRight className="h-3.5 w-3.5" />
-            </Link>
+            {role === "OWNER" || role === "ADMIN" ? (
+              <Link
+                href="/settings"
+                className="inline-flex items-center gap-1 text-xs font-medium text-[#1D4A35] hover:underline"
+              >
+                {activeSlides.length} active · Manage <ArrowUpRight className="h-3.5 w-3.5" />
+              </Link>
+            ) : (
+              <span className="text-xs font-medium text-[#5C7065]">{activeSlides.length} assigned</span>
+            )}
           </div>
 
           <div className="relative mt-3 h-[350px] overflow-hidden rounded-xl border border-[#DCD0BA]">
@@ -450,7 +511,7 @@ export default function OverviewPage() {
         </section>
       </div>
 
-      {/* Row 3 — Fleet Health Donut, Corridor Throughput / Live Feed, SuppyKodi Insights */}
+      {/* Row 3 — Inventory Health Donut, Demand Forecast / Live Feed, No Cap Delivery Insights */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Inventory / Fleet Health Donut */}
         <section className="rounded-xl border border-[#DCD0BA] bg-[#F7F2E8] p-4 shadow-xs lg:col-span-4">
@@ -458,6 +519,10 @@ export default function OverviewPage() {
             <div className="flex items-center gap-2">
               <Package className="h-4 w-4 text-[#1D4A35]" />
               <h2 className="text-sm font-semibold text-[#15392D]">Inventory Health</h2>
+              <InfoEye
+                title="Stock Health Split"
+                description="Classifies every warehouse SKU as Healthy, Running Low, Urgent (below Reorder Point), or Out of Stock."
+              />
             </div>
             <Link href="/inventory" className="text-[11px] font-semibold text-[#1D4A35] hover:underline">
               Predictors →
@@ -518,6 +583,10 @@ export default function OverviewPage() {
             <div className="flex items-center gap-2">
               <BarChart2 className="h-4 w-4 text-[#1D4A35]" />
               <h2 className="text-sm font-semibold text-[#15392D]">Demand Forecast</h2>
+              <InfoEye
+                title="7-Day Demand & Forecast"
+                description="Compares recorded daily consumption against projected demand so shortages are caught before shelves empty."
+              />
             </div>
 
             <div className="flex rounded-lg border border-[#DCD0BA] bg-[#EEE5D4] p-0.5 text-[11px] font-medium">
@@ -592,10 +661,17 @@ export default function OverviewPage() {
           )}
         </section>
 
-        {/* SuppyKodi Operational Insights (Dark Forest Green Panel) */}
+        {/* No Cap Delivery Operational Insights (Dark Forest Green Panel) */}
         <section className="flex flex-col justify-between rounded-xl bg-[#15392D] p-4 text-[#FFF8ED] shadow-xs lg:col-span-4">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold text-[#FFF8ED]">SuppyKodi Insights</h2>
+            <div className="flex items-center gap-1.5">
+              <h2 className="text-sm font-semibold text-[#FFF8ED]">No Cap Delivery Insights</h2>
+              <InfoEye
+                tone="dark"
+                title="Operational Insights"
+                description="Surfaces the highest-priority restock shortage or at-risk corridor shipment requiring immediate action."
+              />
+            </div>
             <Link
               href="/alerts"
               className="rounded-md border border-[#EEE5D4]/25 px-2.5 py-1 text-[11px] font-medium text-[#EEE5D4] hover:bg-[#1D4A35]"
@@ -665,12 +741,42 @@ export default function OverviewPage() {
                 </Link>
               </div>
             </div>
+          ) : shipments.length === 0 && scopedInventory.length === 0 ? (
+            <div className="mt-3 rounded-xl bg-[#FAF7F0] p-4 text-[#15392D]">
+              <div className="text-[10px] font-bold tracking-wider text-[#1D4A35] uppercase">FRESH OPEN BOARD</div>
+              <div className="mt-1 text-sm font-bold">Ready for real-world data</div>
+              <p className="mt-1 text-xs text-[#5C7065]">
+                No demo clutter loaded. Add your active deliveries or record warehouse shelf stock to begin live tracking.
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setControlTab("delivery");
+                    setControlOpen(true);
+                  }}
+                  className="rounded-lg bg-[#1D4A35] px-3 py-1.5 text-xs font-semibold text-[#EEE5D4] hover:bg-[#15392D]"
+                >
+                  + Log Delivery
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setControlTab("stock");
+                    setControlOpen(true);
+                  }}
+                  className="rounded-lg border border-[#DCD0BA] bg-[#EEE5D4] px-3 py-1.5 text-xs font-semibold text-[#15392D] hover:border-[#1D4A35]"
+                >
+                  + Record Stock
+                </button>
+              </div>
+            </div>
           ) : (
             <div className="mt-3 rounded-xl bg-[#FAF7F0] p-4 text-[#15392D]">
               <div className="text-[10px] font-bold tracking-wider text-[#1D4A35] uppercase">ALL CLEAR</div>
               <div className="mt-1 text-sm font-bold">All corridors operating within SLA</div>
               <p className="mt-1 text-xs text-[#5C7065]">
-                No signal loss or delay exceptions detected across Bengaluru & Karnataka hubs.
+                No signal loss or delay exceptions detected across your active warehouses.
               </p>
             </div>
           )}
@@ -715,6 +821,12 @@ export default function OverviewPage() {
           </div>
         </div>
       </section>
+      <SupplyChainControlModal
+        open={controlOpen}
+        initialTab={controlTab}
+        onClose={() => setControlOpen(false)}
+        onSaved={(msg) => toast.info(msg)}
+      />
     </div>
   );
 }

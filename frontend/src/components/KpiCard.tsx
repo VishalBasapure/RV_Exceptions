@@ -1,11 +1,13 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { InfoEye } from "@/components/InfoEye";
 
 interface KpiCardProps {
   label: string;
   value: string | number;
   sublabel?: string;
+  helpText?: string;
   accent?: "default" | "healthy" | "watch" | "risk" | "lost";
   icon?: ReactNode;
   sparkline?: number[];
@@ -17,6 +19,7 @@ export function KpiCard({
   label,
   value,
   sublabel,
+  helpText,
   accent = "default",
   icon,
   sparkline,
@@ -28,7 +31,7 @@ export function KpiCard({
     ? "border-[#F1CFC9] bg-[#FAF0EC] hover:border-[#F2462E]/50"
     : "border-[#DCD0BA] bg-[#F7F2E8] hover:border-[#B9AC93]";
   const iconBg = isRisk ? "bg-[#F4DFDA] text-[#F2462E]" : "bg-[#E7E9DF] text-[#1D4A35]";
-  const valueColor = isRisk ? "text-[#15392D]" : "text-[#15392D]";
+  const valueColor = "text-[#15392D]";
   const subColor = isRisk ? "text-[#C9331E]" : "text-[#2A6046]";
   const strokeColor = isRisk ? "#F2462E" : "#1D4A35";
   const fillColor = isRisk ? "rgba(242, 70, 46, 0.14)" : "rgba(29, 74, 53, 0.14)";
@@ -46,11 +49,21 @@ export function KpiCard({
     .join(" ");
   const area = `0,26 ${poly} 64,26`;
 
-  const Tag = onClick ? "button" : "div";
   return (
-    <Tag
-      type={onClick ? "button" : undefined}
+    <div
+      role={onClick ? "button" : undefined}
+      tabIndex={onClick ? 0 : undefined}
       onClick={onClick}
+      onKeyDown={
+        onClick
+          ? (e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onClick();
+              }
+            }
+          : undefined
+      }
       className={`flex items-center justify-between gap-3 rounded-xl border p-4 text-left shadow-xs transition-colors ${cardBg} ${
         active ? "ring-2 ring-[#1D4A35]" : ""
       } ${onClick ? "cursor-pointer" : ""}`}
@@ -58,7 +71,10 @@ export function KpiCard({
       <div className="flex min-w-0 items-center gap-3">
         {icon ? <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${iconBg}`}>{icon}</div> : null}
         <div className="min-w-0">
-          <div className="truncate text-xs font-medium text-[#5C7065]">{label}</div>
+          <div className="flex items-center gap-1.5 text-xs font-medium text-[#5C7065]">
+            <span className="truncate">{label}</span>
+            {helpText ? <InfoEye title={label} description={helpText} /> : null}
+          </div>
           <div className={`mt-0.5 font-mono-num text-2xl font-bold tracking-tight ${valueColor}`}>{value}</div>
           {sublabel ? <div className={`mt-0.5 truncate text-[11px] font-medium ${subColor}`}>{sublabel}</div> : null}
         </div>
@@ -68,6 +84,6 @@ export function KpiCard({
         <polygon points={area} fill={fillColor} />
         <polyline points={poly} fill="none" stroke={strokeColor} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
-    </Tag>
+    </div>
   );
 }

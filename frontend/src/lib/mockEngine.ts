@@ -1693,39 +1693,44 @@ class MockControlTowerEngine {
   executeRestock(locationId: string, sku: string, cases: number, priority: Priority, actor: User) {
     const dest = HUB_LOCATIONS.find((h) => h.id === locationId);
     if (!dest) throw new Error("Destination hub not found");
-    const src = dest.code === "BLR" ? HUB_LOCATIONS.find((h) => h.code === "ECP")! : HUB_LOCATIONS.find((h) => h.code === "BLR")!;
-    const unitWeight = SKU_CATALOG.find((s) => s.code === sku)?.case_weight_kg ?? 10;
-    const ship = this.createShipment(
-      {
-        origin_id: src.id,
-        destination_id: dest.id,
-        product_sku: sku,
-        quantity_cases: cases,
-        weight_kg: Number((cases * unitWeight).toFixed(2)),
-        priority,
-        promised_in_hours: priority === "CRITICAL" ? 1.5 : 2.5,
-      },
-      actor
-    );
     const order: RestockOrderSummary = {
       id: `rst-${Date.now()}`,
       location_code: dest.code,
-      source_code: src.code,
+      source_code: "SUPPLIER",
       product_sku: sku,
       recommended_cases: cases,
-      status: "DISPATCHED",
-      shipment_id: ship.id,
-      rationale: `CP2 Predictor dispatched ${cases} cases (${sku}) from ${src.code} → ${dest.code}`,
+      status: "PENDING",
+      shipment_id: null,
+      rationale: `Restock request received (${cases} cases · ${priority}). Your warehouse will receive the item soon.`,
       created_at: this.simStatus.sim_now,
     };
     this.restockOrders.unshift(order);
     this.emit();
     return {
       restock_order_id: order.id,
-      shipment_id: ship.id,
-      tracking_code: ship.tracking_code,
+      shipment_id: null,
+      tracking_code: null,
       status: order.status,
     };
+  }
+
+  receiveRestockOrder(orderId: string, actor: User): RestockOrderSummary {
+    const order = this.restockOrders.find((o) => o.id === orderId);
+    if (!order) throw new Error("Restock order not found");
+    if (order.status === "APPROVED") throw new Error("Already received");
+    const dest = HUB_LOCATIONS.find((h) => h.code === order.location_code);
+    if (dest) {
+      const row = this.inventory.find(
+        (r) => r.location_id === dest.id && r.product_sku === order.product_sku
+      );
+      if (row) {
+        row.on_hand_cases += order.recommended_cases;
+      }
+    }
+    order.status = "APPROVED";
+    order.rationale = `Received & restocked (+${order.recommended_cases} cases) by ${actor.full_name || actor.email}`;
+    this.emit();
+    return { ...order };
   }
 }
 

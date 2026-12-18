@@ -84,3 +84,64 @@ export function splitRouteTrail(
 
   return { covered, remaining };
 }
+
+/**
+ * Projects a live GPS coordinate onto the planned route polyline (Origin -> Destination)
+ * and computes exact travelled progress along the corridor in kilometers.
+ */
+export function projectOntoRoute(
+  points: RoutePoint[],
+  lat: number,
+  lng: number
+): { progress_km: number; deviation_km: number } {
+  if (points.length === 0) {
+    return { progress_km: 0, deviation_km: 0 };
+  }
+  if (points.length === 1) {
+    return {
+      progress_km: 0,
+      deviation_km: Number(haversineKm(lat, lng, points[0].lat, points[0].lng).toFixed(2)),
+    };
+  }
+
+  let bestProgressKm = 0;
+  let minDistKm = Number.POSITIVE_INFINITY;
+
+  for (let i = 0; i < points.length - 1; i++) {
+    const a = points[i];
+    const b = points[i + 1];
+    const meanLatRad = (((a.lat + b.lat) / 2) * Math.PI) / 180;
+    const kmPerLat = 111.32;
+    const kmPerLng = 111.32 * Math.max(0.1, Math.cos(meanLatRad));
+
+    const ax = a.lng * kmPerLng;
+    const ay = a.lat * kmPerLat;
+    const bx = b.lng * kmPerLng;
+    const by = b.lat * kmPerLat;
+    const px = lng * kmPerLng;
+    const py = lat * kmPerLat;
+
+    const abx = bx - ax;
+    const aby = by - ay;
+    const abLenSq = abx * abx + aby * aby;
+    const t =
+      abLenSq > 1e-9
+        ? Math.max(0, Math.min(1, ((px - ax) * abx + (py - ay) * aby) / abLenSq))
+        : 0;
+
+    const projLat = a.lat + (b.lat - a.lat) * t;
+    const projLng = a.lng + (b.lng - a.lng) * t;
+    const distKm = haversineKm(lat, lng, projLat, projLng);
+
+    if (distKm < minDistKm) {
+      minDistKm = distKm;
+      bestProgressKm = a.cum_km + (b.cum_km - a.cum_km) * t;
+    }
+  }
+
+  const totalKm = points[points.length - 1].cum_km;
+  return {
+    progress_km: Number(Math.max(0, Math.min(totalKm, bestProgressKm)).toFixed(2)),
+    deviation_km: Number(minDistKm.toFixed(2)),
+  };
+}

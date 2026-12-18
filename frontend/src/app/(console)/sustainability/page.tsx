@@ -1,18 +1,20 @@
 "use client";
 
-import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { api } from "@/lib/api";
+import { useEffect, useState } from "react";
+import { useSupplyChain } from "@/components/Providers";
 import { KpiCard } from "@/components/KpiCard";
 import { Info, Leaf, ShieldCheck, Truck } from "lucide-react";
 
 export default function SustainabilityPage() {
+  const { state, hydrated, ensureExtrasLoaded } = useSupplyChain();
   const [includeSimulated, setIncludeSimulated] = useState(true);
 
-  const { data: stats, isLoading } = useQuery({
-    queryKey: ["stats", "sustainability", includeSimulated],
-    queryFn: () => api.getSustainabilityStats(includeSimulated),
-  });
+  useEffect(() => {
+    void ensureExtrasLoaded();
+  }, [ensureExtrasLoaded]);
+
+  const stats = state.sustainabilityStats;
+  const isLoading = !hydrated;
 
   return (
     <div className="space-y-5">

@@ -1,20 +1,29 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "@/lib/api";
-import { HUB_LOCATIONS, SKU_CATALOG } from "@/lib/mockData";
-import { useEnabledWarehouses } from "@/lib/warehousePrefs";
-import type { InventoryProjection } from "@/types/domain";
+import { SKU_CATALOG } from "@/lib/mockData";
+import { useSupplyChain } from "@/components/Providers";
+import type { InventoryProjection, InventoryTransaction, InventoryTransactionType } from "@/types/domain";
 import { KpiCard } from "@/components/KpiCard";
+import { InfoEye } from "@/components/InfoEye";
+import { useToast } from "@/components/Toast";
+import { SupplyChainControlModal } from "@/components/SupplyChainControlModal";
+import {
+  fetchInventoryTransactions,
+  recordInventoryTransaction,
+  transferWarehouseStock,
+} from "@/lib/procurementService";
 import {
   AlertTriangle,
+  ArrowLeftRight,
   ArrowRight,
   Boxes,
   CheckCircle2,
+  History,
   MinusCircle,
   PackageCheck,
+  PackagePlus,
   Settings,
   TrendingDown,
   Truck,
@@ -50,36 +59,118 @@ function skuFriendlyName(code: string) {
 }
 
 export default function InventoryPredictorPage() {
-  const queryClient = useQueryClient();
-  const { enabledCodes, multiWarehouseEnabled } = useEnabledWarehouses();
+  const { state, scopedWarehouses, scopedInventory, executeRestock, receiveRestockOrder, consumeStock, refreshFromDb } = useSupplyChain();
+  const toast = useToast();
+  const orgId = state.saasContext?.organization?.id ?? "";
   const [locFilter, setLocFilter] = useState("");
   const [skuFilter, setSkuFilter] = useState("");
   const [bandFilter, setBandFilter] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [banner, setBanner] = useState<{ kind: "ok" | "err"; text: string; shipmentId?: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [stockModalOpen, setStockModalOpen] = useState(false);
 
-  const { data: allItems = [], isLoading } = useQuery({
-    queryKey: ["inventory", { skuFilter, bandFilter }],
-    queryFn: () =>
-      api.getInventory({
-        sku: skuFilter || undefined,
-        status_band: bandFilter || undefined,
-      }),
-  });
+  const [txLogs, setTxLogs] = useState<InventoryTransaction[]>([]);
+  const [ledgerPending, setLedgerPending] = useState(false);
+  const [txWhId, setTxWhId] = useState("");
+  const [txDestWhId, setTxDestWhId] = useState("");
+  const [txSkuId, setTxSkuId] = useState("");
+  const [txType, setTxType] = useState<InventoryTransactionType | "TRANSFER">("STOCK_ADJUSTED");
+  const [txQty, setTxQty] = useState(10);
+  const [txReason, setTxReason] = useState("");
 
-  const { data: forecast } = useQuery({
-    queryKey: ["inventory", "forecast"],
-    queryFn: () => api.getInventoryForecast(),
-  });
+  const loadLedger = useCallback(async () => {
+    if (!orgId) return;
+    try {
+      const res = await fetchInventoryTransactions(orgId);
+      setTxLogs(res.items);
+      setLedgerPending(res.migrationPending);
+    } catch {
+      // ignore if pending
+    }
+  }, [orgId]);
 
+  useEffect(() => {
+    void loadLedger();
+  }, [loadLedger]);
+
+  useEffect(() => {
+    if (scopedWarehouses.length > 0 && !txWhId) {
+      setTxWhId(scopedWarehouses[0].id);
+      if (scopedWarehouses.length > 1) setTxDestWhId(scopedWarehouses[1].id);
+    }
+    if (state.skus.length > 0 && !txSkuId) {
+      setTxSkuId(state.skus[0].id);
+    }
+  }, [scopedWarehouses, state.skus, txWhId, txSkuId]);
+
+  const handleRecordLedgerTx = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!orgId || !txWhId || !txSkuId || !txReason.trim()) {
+      toast.error("Select warehouse, SKU, and enter a reason.");
+      return;
+    }
+    setBusy(true);
+    try {
+      if (txType === "TRANSFER") {
+        if (!txDestWhId || txDestWhId === txWhId) {
+          toast.error("Select a different destination warehouse for transfer.");
+          return;
+        }
+        await transferWarehouseStock(orgId, {
+          source_warehouse_id: txWhId,
+          dest_warehouse_id: txDestWhId,
+          sku_id: txSkuId,
+          quantity: Math.abs(txQty),
+          reason: txReason,
+        });
+        toast.success("Inter-warehouse stock transfer recorded at both facilities.");
+      } else {
+        const delta =
+          txType === "STOCK_ISSUED" || txType === "STOCK_DAMAGED" || txType === "STOCK_RESERVED"
+            ? -Math.abs(txQty)
+            : txType === "STOCK_RETURNED" || txType === "STOCK_RELEASED" || txType === "OPENING_STOCK"
+              ? Math.abs(txQty)
+              : txQty;
+        await recordInventoryTransaction(orgId, {
+          warehouse_id: txWhId,
+          sku_id: txSkuId,
+          transaction_type: txType,
+          quantity_delta: delta,
+          reason: txReason,
+        });
+        toast.success(`Recorded ${txType} in inventory ledger.`);
+      }
+      setTxReason("");
+      await Promise.all([loadLedger(), refreshFromDb()]);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Transaction rejected");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const role = state.saasContext?.membership?.role;
+  const canDispatchRestock = role === "OWNER" || role === "ADMIN" || role === "MANAGER";
+
+  const skuOptions = useMemo(() => {
+    if (state.skus.length > 0) {
+      return state.skus.filter((s) => s.active).map((s) => ({ code: s.sku_code, label: s.name }));
+    }
+    return SKU_CATALOG.map((s) => ({ code: s.code, label: s.label }));
+  }, [state.skus]);
+
+  const skuLabel = (code: string) => skuOptions.find((s) => s.code === code)?.label ?? skuFriendlyName(code);
+
+  const isLoading = false;
   const items = useMemo(() => {
-    return allItems.filter((item) => {
-      if (!enabledCodes.includes(item.location_code)) return false;
+    return scopedInventory.filter((item) => {
+      if (skuFilter && item.product_sku !== skuFilter) return false;
+      if (bandFilter && item.status_band !== bandFilter) return false;
       if (locFilter && item.location_code !== locFilter) return false;
       return true;
     });
-  }, [allItems, enabledCodes, locFilter]);
+  }, [scopedInventory, skuFilter, bandFilter, locFilter]);
+  const forecast = state.forecast;
 
   const selected = items.find((i) => i.id === selectedId) ?? items[0] ?? null;
 
@@ -95,17 +186,25 @@ export default function InventoryPredictorPage() {
   const handleRestock = async (item: InventoryProjection) => {
     const qty = item.recommended_cases > 0 ? item.recommended_cases : 50;
     setBusy(true);
-    setBanner(null);
     try {
-      const res = await api.executeRestock(item.location_id, item.product_sku, qty, item.recommended_priority);
-      await queryClient.invalidateQueries();
-      setBanner({
-        kind: "ok",
-        text: `Restock ordered: ${qty} cases of ${skuFriendlyName(item.product_sku)} on the way (${res.tracking_code}).`,
-        shipmentId: res.shipment_id,
-      });
+      await executeRestock(item.location_id, item.product_sku, qty, item.recommended_priority);
+      toast.success(
+        `Restock request received: ${qty} cases of ${skuLabel(item.product_sku)}. Your warehouse will receive the item soon.`
+      );
     } catch (err) {
-      setBanner({ kind: "err", text: err instanceof Error ? err.message : "Failed to dispatch restock" });
+      toast.error(err instanceof Error ? err.message : "Failed to place restock order");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleMarkRestockReceived = async (orderId: string, sku: string, cases: number) => {
+    setBusy(true);
+    try {
+      await receiveRestockOrder(orderId);
+      toast.success(`Marked received & restocked (+${cases} cases of ${skuLabel(sku)}).`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to mark restock received");
     } finally {
       setBusy(false);
     }
@@ -113,18 +212,17 @@ export default function InventoryPredictorPage() {
 
   const handleConsumeSpike = async (item: InventoryProjection, cases = 20) => {
     setBusy(true);
-    setBanner(null);
     try {
-      await api.consumeStock(item.location_id, item.product_sku, cases);
-      await queryClient.invalidateQueries();
+      await consumeStock(item.location_id, item.product_sku, cases);
+      toast.info(`Recorded ${cases} cases usage for ${item.product_sku}.`);
     } catch (err) {
-      setBanner({ kind: "err", text: err instanceof Error ? err.message : "Failed to update stock" });
+      toast.error(err instanceof Error ? err.message : "Failed to update stock");
     } finally {
       setBusy(false);
     }
   };
 
-  const enabledHubs = HUB_LOCATIONS.filter((h) => enabledCodes.includes(h.code));
+  const multiWarehouseEnabled = scopedWarehouses.length > 1;
 
   return (
     <div className="space-y-4">
@@ -142,75 +240,38 @@ export default function InventoryPredictorPage() {
           </p>
         </div>
 
-        <Link
-          href="/settings"
-          className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCD0BA] bg-[#F7F2E8] px-3 py-1.5 text-xs font-medium text-[#15392D] hover:border-[#1D4A35]"
-        >
-          <Settings className="h-3.5 w-3.5 text-[#1D4A35]" />
-          <span>
-            {multiWarehouseEnabled
-              ? `${enabledCodes.length} warehouses active`
-              : "1 warehouse (Peenya BLR) · Add more"}
-          </span>
-        </Link>
-      </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setStockModalOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#1D4A35] px-3 py-1.5 text-xs font-semibold text-[#EEE5D4] hover:bg-[#15392D]"
+          >
+            <PackagePlus className="h-3.5 w-3.5" />
+            Record Stock
+          </button>
 
-      {/* Simple 3-step explainer for first-time users */}
-      <div className="grid grid-cols-1 gap-2 rounded-xl border border-[#DCD0BA] bg-[#FAF7F0] p-3 text-xs sm:grid-cols-3">
-        <div className="flex items-start gap-2">
-          <span className="font-mono-num flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#1D4A35] text-[10px] font-bold text-[#EEE5D4]">
-            1
-          </span>
-          <div>
-            <div className="font-semibold text-[#15392D]">Check Shelf Stock</div>
-            <div className="text-[11px] text-[#5C7065]">Green means safe; red means it will run out soon.</div>
-          </div>
-        </div>
-        <div className="flex items-start gap-2">
-          <span className="font-mono-num flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#1D4A35] text-[10px] font-bold text-[#EEE5D4]">
-            2
-          </span>
-          <div>
-            <div className="font-semibold text-[#15392D]">Spot Early Shortages</div>
-            <div className="text-[11px] text-[#5C7065]">Forecast compares daily sales against delivery time & inbound trucks.</div>
-          </div>
-        </div>
-        <div className="flex items-start gap-2">
-          <span className="font-mono-num flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#1D4A35] text-[10px] font-bold text-[#EEE5D4]">
-            3
-          </span>
-          <div>
-            <div className="font-semibold text-[#15392D]">One-Click Restock</div>
-            <div className="text-[11px] text-[#5C7065]">Dispatches a tracked shipment so stock recovers automatically.</div>
-          </div>
-        </div>
-      </div>
-
-      {banner ? (
-        <div
-          className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-3 text-xs font-medium ${
-            banner.kind === "ok"
-              ? "border-[#C5D4B4] bg-[#DFE8D3] text-[#1D4A35]"
-              : "border-[#F3C0B8] bg-[#FBEAE6] text-[#C9331E]"
-          }`}
-        >
-          <span className="inline-flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4" />
-            {banner.text}
-          </span>
-          {banner.shipmentId ? (
-            <Link href={`/shipments/${banner.shipmentId}`} className="font-semibold underline">
-              Track live truck →
+          {role === "OWNER" || role === "ADMIN" ? (
+            <Link
+              href="/settings"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCD0BA] bg-[#F7F2E8] px-3 py-1.5 text-xs font-medium text-[#15392D] hover:border-[#1D4A35]"
+            >
+              <Settings className="h-3.5 w-3.5 text-[#1D4A35]" />
+              <span>{scopedWarehouses.length} warehouses in org · Manage</span>
             </Link>
-          ) : null}
+          ) : (
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCD0BA] bg-[#F7F2E8] px-3 py-1.5 text-xs font-medium text-[#5C7065]">
+              {scopedWarehouses.length} assigned warehouse{scopedWarehouses.length === 1 ? "" : "s"}
+            </span>
+          )}
         </div>
-      ) : null}
+      </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <KpiCard
           label="Products Tracked"
           value={items.length}
           sublabel={`${counts.totalOnHand} cases on shelf`}
+          helpText="Distinct SKU-warehouse allocations visible under your role."
           icon={<Boxes className="h-5 w-5" />}
         />
         <KpiCard
@@ -218,6 +279,7 @@ export default function InventoryPredictorPage() {
           value={counts.outOfStock + counts.critical}
           accent={counts.outOfStock + counts.critical > 0 ? "risk" : "default"}
           sublabel={`${counts.outOfStock} empty right now`}
+          helpText="SKUs where available stock has dropped below Reorder Point (ROP) or hit zero."
           icon={<AlertTriangle className="h-5 w-5" />}
           onClick={() => setBandFilter(bandFilter === "CRITICAL" ? "" : "CRITICAL")}
         />
@@ -225,6 +287,7 @@ export default function InventoryPredictorPage() {
           label="Running Low"
           value={counts.lowStock}
           sublabel="Below safe minimum"
+          helpText="SKUs approaching Reorder Point that should be replenished within 2-3 days."
           icon={<TrendingDown className="h-5 w-5" />}
           onClick={() => setBandFilter(bandFilter === "LOW_STOCK" ? "" : "LOW_STOCK")}
         />
@@ -232,6 +295,7 @@ export default function InventoryPredictorPage() {
           label="Suggested Order"
           value={`${counts.totalRecommended} cs`}
           sublabel="Keeps warehouse covered"
+          helpText="Recommended replenishment total needed to bring short SKUs back to Target Capacity."
           icon={<PackageCheck className="h-5 w-5" />}
         />
       </div>
@@ -248,8 +312,8 @@ export default function InventoryPredictorPage() {
             onChange={(e) => setLocFilter(e.target.value)}
             className="rounded-lg border border-[#DCD0BA] bg-[#FAF7F0] px-2.5 py-2 text-[#15392D]"
           >
-            <option value="">All Enabled Warehouses ({enabledHubs.length})</option>
-            {enabledHubs.map((h) => (
+            <option value="">All Assigned Warehouses ({scopedWarehouses.length})</option>
+            {scopedWarehouses.map((h) => (
               <option key={h.id} value={h.code}>
                 {h.code} — {h.name}
               </option>
@@ -262,8 +326,8 @@ export default function InventoryPredictorPage() {
           onChange={(e) => setSkuFilter(e.target.value)}
           className="rounded-lg border border-[#DCD0BA] bg-[#FAF7F0] px-2.5 py-2 text-[#15392D]"
         >
-          <option value="">All Paper Products</option>
-          {SKU_CATALOG.map((s) => (
+          <option value="">All SKUs ({skuOptions.length})</option>
+          {skuOptions.map((s) => (
             <option key={s.code} value={s.code}>
               {s.label} ({s.code})
             </option>
@@ -288,15 +352,48 @@ export default function InventoryPredictorPage() {
         <section className="overflow-x-auto rounded-xl border border-[#DCD0BA] bg-[#F7F2E8] lg:col-span-7">
           {isLoading ? (
             <div className="h-72 animate-pulse bg-[#F7F2E8]" />
+          ) : items.length === 0 ? (
+            <div className="flex flex-col items-center justify-center px-6 py-14 text-center text-xs">
+              <Boxes className="h-8 w-8 text-[#5C7065]" />
+              <div className="mt-2.5 text-sm font-semibold text-[#15392D]">
+                No warehouse stock entered yet
+              </div>
+              <p className="mt-1 max-w-sm text-[#5C7065]">
+                Start with real-world shelf inventory for your warehouse. Add your current cases and daily burn rate to unlock 7-day shortage alerts.
+              </p>
+              <button
+                type="button"
+                onClick={() => setStockModalOpen(true)}
+                className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-[#1D4A35] px-4 py-2 text-xs font-semibold text-[#EEE5D4] hover:bg-[#15392D]"
+              >
+                <PackagePlus className="h-3.5 w-3.5" />
+                Record First SKU Stock
+              </button>
+            </div>
           ) : (
             <table className="w-full border-collapse text-left text-xs">
               <thead>
                 <tr className="border-b border-[#DCD0BA] bg-[#EFE8D9] text-[11px] font-semibold text-[#5C7065] uppercase">
                   <th className="px-3.5 py-2.5">Product</th>
-                  <th className="px-3.5 py-2.5">On Shelf</th>
-                  <th className="px-3.5 py-2.5">Runs Out In</th>
+                  <th className="px-3.5 py-2.5">
+                    <span className="inline-flex items-center gap-1">
+                      On Shelf
+                      <InfoEye title="Available vs Target" description="Physical units on shelf (minus reserved) compared against your target fill level." />
+                    </span>
+                  </th>
+                  <th className="px-3.5 py-2.5">
+                    <span className="inline-flex items-center gap-1">
+                      Runs Out In
+                      <InfoEye title="Days of Supply" description="Available shelf stock divided by daily burn rate before reaching zero." />
+                    </span>
+                  </th>
                   <th className="px-3.5 py-2.5">Status</th>
-                  <th className="px-3.5 py-2.5">Quick Actions</th>
+                  <th className="px-3.5 py-2.5">
+                    <span className="inline-flex items-center gap-1">
+                      Quick Actions
+                      <InfoEye title="Usage & Restock" description="-25 simulates a demand spike; Restock automatically creates a replenishment shipment." />
+                    </span>
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#DCD0BA]/70">
@@ -356,7 +453,7 @@ export default function InventoryPredictorPage() {
                           >
                             -25
                           </button>
-                          {item.recommended_cases > 0 ? (
+                          {item.recommended_cases > 0 && canDispatchRestock ? (
                             <button
                               type="button"
                               disabled={busy}
@@ -365,6 +462,10 @@ export default function InventoryPredictorPage() {
                             >
                               Restock +{item.recommended_cases}
                             </button>
+                          ) : item.recommended_cases > 0 ? (
+                            <span className="px-1 text-[11px] font-medium text-[#C9331E]">
+                              Reorder +{item.recommended_cases}
+                            </span>
                           ) : (
                             <span className="px-1 text-[11px] text-[#1D4A35]">Stocked</span>
                           )}
@@ -458,42 +559,218 @@ export default function InventoryPredictorPage() {
             </div>
           ) : null}
 
-          {/* Recent Restock Dispatches */}
+          {/* Recent Restock Orders & Warehouse Receiving */}
           <div className="rounded-xl border border-[#DCD0BA] bg-[#F7F2E8] p-4 text-xs">
-            <h3 className="font-semibold tracking-wider text-[#15392D] uppercase">
-              Recent Restock Orders ({forecast?.recent_restock_orders.length ?? 0})
-            </h3>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-semibold tracking-wider text-[#15392D] uppercase">
+                Restock Orders &amp; Receiving ({forecast?.recent_restock_orders.length ?? 0})
+              </h3>
+              <div className="flex flex-wrap items-center gap-2">
+                {(forecast?.recent_restock_orders.filter((o) => o.status !== "APPROVED" && o.status !== "DISMISSED").length ?? 0) > 0 ? (
+                  <span className="rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[10px] font-semibold text-[#92400E]">
+                    {forecast?.recent_restock_orders.filter((o) => o.status !== "APPROVED" && o.status !== "DISMISSED").length} awaiting receipt
+                  </span>
+                ) : null}
+                <Link
+                  href="/procurement?tab=orders"
+                  className="rounded-md border border-[#1D4A35] bg-[#FAF7F0] px-2 py-0.5 text-[10px] font-semibold text-[#1D4A35] hover:bg-[#E2EFE6]"
+                >
+                  Create Restock PO →
+                </Link>
+                <Link
+                  href="/procurement?tab=incoming"
+                  className="rounded-md border border-[#DCD0BA] bg-[#FAF7F0] px-2 py-0.5 text-[10px] font-semibold text-[#15392D] hover:bg-[#EEE5D4]"
+                >
+                  Incoming Deliveries →
+                </Link>
+              </div>
+            </div>
             {!forecast?.recent_restock_orders.length ? (
               <p className="mt-2 text-[#5C7065]">
-                No restock shipments ordered yet. Click <strong>Restock</strong> on any product above to start a delivery.
+                No restock orders placed yet. Click <strong>Restock</strong> on any product above to place an inbound restock order.
               </p>
             ) : (
               <div className="mt-2.5 space-y-2">
-                {forecast.recent_restock_orders.map((ord) => (
-                  <div
-                    key={ord.id}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-[#DCD0BA] bg-[#FAF7F0] px-3 py-2"
-                  >
-                    <div>
-                      <div className="font-mono-num font-semibold text-[#15392D]">
-                        {ord.source_code} → {ord.location_code} · {ord.product_sku} ({ord.recommended_cases} cs)
+                {forecast.recent_restock_orders.map((ord) => {
+                  const isReceived = ord.status === "APPROVED";
+                  return (
+                    <div
+                      key={ord.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#DCD0BA] bg-[#FAF7F0] px-3 py-2"
+                    >
+                      <div>
+                        <div className="flex items-center gap-2 font-mono-num font-semibold text-[#15392D]">
+                          <span>
+                            {ord.source_code} → {ord.location_code} · {ord.product_sku} ({ord.recommended_cases} cs)
+                          </span>
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                              isReceived
+                                ? "bg-[#E2EFE6] text-[#1D4A35]"
+                                : "bg-[#FEF3C7] text-[#92400E]"
+                            }`}
+                          >
+                            {isReceived ? "Received & Restocked" : "Awaiting Receipt"}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-[#5C7065]">{ord.rationale}</div>
                       </div>
-                      <div className="text-[11px] text-[#5C7065]">{ord.rationale}</div>
+                      {!isReceived && ord.status !== "DISMISSED" ? (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => handleMarkRestockReceived(ord.id, ord.product_sku, ord.recommended_cases)}
+                          className="inline-flex shrink-0 items-center gap-1 rounded-md bg-[#1D4A35] px-2.5 py-1 text-[11px] font-semibold text-[#EEE5D4] hover:bg-[#15392D] disabled:opacity-50"
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          Mark Received
+                        </button>
+                      ) : null}
                     </div>
-                    {ord.shipment_id ? (
-                      <Link
-                        href={`/shipments/${ord.shipment_id}`}
-                        className="inline-flex shrink-0 items-center gap-1 font-semibold text-[#1D4A35] hover:underline"
-                      >
-                        Track <ArrowRight className="h-3.5 w-3.5" />
-                      </Link>
-                    ) : null}
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
         </section>
+      </div>
+
+      <SupplyChainControlModal
+        open={stockModalOpen}
+        initialTab="stock"
+        onClose={() => setStockModalOpen(false)}
+      />
+
+      {/* Stock Transfers, Adjustments & Immutable Transaction Ledger */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <form
+          onSubmit={handleRecordLedgerTx}
+          className="space-y-3 rounded-xl border border-[#DCD0BA] bg-[#FAF7F0] p-4 text-xs lg:col-span-5"
+        >
+          <div className="flex items-center gap-2 font-bold text-[#15392D]">
+            <ArrowLeftRight className="h-4 w-4 text-[#1D4A35]" />
+            <span>Atomic Stock Transfer &amp; Ledger Movement</span>
+          </div>
+          {ledgerPending ? (
+            <div className="rounded-lg border border-[#DFC99B] bg-[#F5E9CE] p-2.5 text-[11px] text-[#6B4A10]">
+              Apply migration 003 to enable atomic warehouse transfers and immutable ledger history.
+            </div>
+          ) : null}
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <select
+              value={txType}
+              onChange={(e) => setTxType(e.target.value as InventoryTransactionType | "TRANSFER")}
+              className="rounded-lg border border-[#DCD0BA] bg-[#F7F2E8] px-2.5 py-2"
+            >
+              <option value="STOCK_ADJUSTED">STOCK_ADJUSTED (+/-)</option>
+              <option value="STOCK_ISSUED">STOCK_ISSUED (-)</option>
+              <option value="STOCK_DAMAGED">STOCK_DAMAGED (-)</option>
+              <option value="STOCK_RETURNED">STOCK_RETURNED (+)</option>
+              <option value="OPENING_STOCK">OPENING_STOCK (+)</option>
+              <option value="TRANSFER">INTER-WAREHOUSE TRANSFER</option>
+            </select>
+            <select
+              value={txSkuId}
+              onChange={(e) => setTxSkuId(e.target.value)}
+              className="rounded-lg border border-[#DCD0BA] bg-[#F7F2E8] px-2.5 py-2"
+            >
+              {state.skus.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.sku_code} — {s.name}
+                </option>
+              ))}
+            </select>
+            <select
+              value={txWhId}
+              onChange={(e) => setTxWhId(e.target.value)}
+              className="rounded-lg border border-[#DCD0BA] bg-[#F7F2E8] px-2.5 py-2"
+            >
+              {scopedWarehouses.map((w) => (
+                <option key={w.id} value={w.id}>
+                  {txType === "TRANSFER" ? `From: ${w.code}` : `${w.code} — ${w.name}`}
+                </option>
+              ))}
+            </select>
+            {txType === "TRANSFER" ? (
+              <select
+                value={txDestWhId}
+                onChange={(e) => setTxDestWhId(e.target.value)}
+                className="rounded-lg border border-[#DCD0BA] bg-[#F7F2E8] px-2.5 py-2"
+              >
+                {state.warehouses.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    To: {w.code} — {w.name}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                type="number"
+                value={txQty}
+                onChange={(e) => setTxQty(Number(e.target.value))}
+                placeholder="Quantity"
+                className="font-mono-num rounded-lg border border-[#DCD0BA] bg-[#F7F2E8] px-2.5 py-2"
+              />
+            )}
+          </div>
+          {txType === "TRANSFER" ? (
+            <input
+              type="number"
+              min={1}
+              value={Math.abs(txQty)}
+              onChange={(e) => setTxQty(Math.abs(Number(e.target.value)))}
+              placeholder="Transfer Quantity"
+              className="font-mono-num w-full rounded-lg border border-[#DCD0BA] bg-[#F7F2E8] px-2.5 py-2"
+            />
+          ) : null}
+          <input
+            type="text"
+            value={txReason}
+            onChange={(e) => setTxReason(e.target.value)}
+            placeholder="Audit reason (required) *"
+            className="w-full rounded-lg border border-[#DCD0BA] bg-[#F7F2E8] px-2.5 py-2"
+          />
+          <button
+            type="submit"
+            disabled={busy || ledgerPending}
+            className="rounded-lg bg-[#1D4A35] px-4 py-2 font-semibold text-[#FAF7F0] disabled:opacity-50"
+          >
+            Record Stock Movement
+          </button>
+        </form>
+
+        <div className="rounded-xl border border-[#DCD0BA] bg-[#FAF7F0] p-4 text-xs lg:col-span-7">
+          <div className="mb-2.5 flex items-center gap-2 font-bold text-[#15392D]">
+            <History className="h-4 w-4 text-[#1D4A35]" />
+            <span>Immutable Inventory Transaction Ledger ({txLogs.length})</span>
+          </div>
+          {txLogs.length === 0 ? (
+            <p className="text-[#5C7065]">No ledger transactions recorded yet.</p>
+          ) : (
+            <div className="max-h-64 overflow-y-auto divide-y divide-[#E6DEC8]">
+              {txLogs.slice(0, 30).map((tx) => {
+                const wh = state.warehouses.find((w) => w.id === tx.warehouse_id);
+                const sku = state.skus.find((s) => s.id === tx.sku_id);
+                return (
+                  <div key={tx.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                    <div>
+                      <div className="font-semibold text-[#15392D]">
+                        {tx.transaction_type} · {wh?.code ?? "WH"} · {sku?.sku_code ?? "SKU"}
+                      </div>
+                      <div className="text-[11px] text-[#5C7065]">{tx.reason}</div>
+                    </div>
+                    <div className="font-mono-num text-right text-[11px]">
+                      <div className="font-semibold text-[#15392D]">
+                        {tx.previous_quantity} → {tx.new_quantity} {tx.unit}
+                      </div>
+                      <div className="text-[#5C7065]">{new Date(tx.occurred_at).toLocaleString()}</div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

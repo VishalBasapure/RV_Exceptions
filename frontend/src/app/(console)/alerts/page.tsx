@@ -1,27 +1,24 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import { useSupplyChain } from "@/components/Providers";
 import { formatUtcDateTime } from "@/lib/format";
 import { SourceBadge } from "@/components/SourceBadge";
 import { AlertTriangle, Check, CheckCircle2, ShieldAlert } from "lucide-react";
 
 export default function AlertsPage() {
-  const queryClient = useQueryClient();
+  const { state, ensureExtrasLoaded } = useSupplyChain();
   const [tab, setTab] = useState<"alerts" | "quality">("alerts");
   const [statusFilter, setStatusFilter] = useState<string>("ACTIVE");
 
-  const { data: alerts = [] } = useQuery({
-    queryKey: ["alerts"],
-    queryFn: () => api.getAlerts(),
-  });
+  useEffect(() => {
+    void ensureExtrasLoaded();
+  }, [ensureExtrasLoaded]);
 
-  const { data: rejections = [] } = useQuery({
-    queryKey: ["quality", "rejections"],
-    queryFn: () => api.getRejections(),
-  });
+  const alerts = state.alerts;
+  const rejections = state.rejections;
 
   const filteredAlerts = alerts.filter((a) => {
     if (statusFilter === "ACTIVE") return a.status !== "RESOLVED";
@@ -31,12 +28,10 @@ export default function AlertsPage() {
 
   const handleAck = async (id: string) => {
     await api.ackAlert(id);
-    queryClient.invalidateQueries();
   };
 
   const handleResolve = async (id: string) => {
     await api.resolveAlert(id);
-    queryClient.invalidateQueries();
   };
 
   return (
