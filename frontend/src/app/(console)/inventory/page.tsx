@@ -310,7 +310,7 @@ export default function InventoryPredictorPage() {
   const multiWarehouseEnabled = scopedWarehouses.length > 1;
 
   return (
-    <div className="space-y-4">
+    <div className="flex w-full flex-1 flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <div className="flex items-center gap-2 text-[10px] font-semibold tracking-widest text-[#5C7065] uppercase">
@@ -432,9 +432,9 @@ export default function InventoryPredictorPage() {
         </select>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+      <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-12">
         {/* Clean Stock & Restock Table */}
-        <section className="overflow-x-auto rounded-xl border border-[#DCD0BA] bg-[#F7F2E8] lg:col-span-7">
+        <section className="flex h-full flex-col overflow-hidden rounded-xl border border-[#DCD0BA] bg-[#F7F2E8] lg:col-span-7">
           {isLoading ? (
             <div className="h-72 animate-pulse bg-[#F7F2E8]" />
           ) : items.length === 0 ? (
@@ -456,8 +456,9 @@ export default function InventoryPredictorPage() {
               </button>
             </div>
           ) : (
+            <div className="max-h-[540px] flex-1 overflow-auto">
             <table className="w-full border-collapse text-left text-xs">
-              <thead>
+              <thead className="sticky top-0 z-10">
                 <tr className="border-b border-[#DCD0BA] bg-[#EFE8D9] text-[11px] font-semibold text-[#5C7065] uppercase">
                   <th className="px-3.5 py-2.5">Product</th>
                   <th className="px-3.5 py-2.5">
@@ -534,7 +535,7 @@ export default function InventoryPredictorPage() {
                               type="button"
                               disabled={busy}
                               onClick={() => handleRestock(item)}
-                              className="rounded-lg bg-[#1D4A35] px-2.5 py-1 text-[11px] font-semibold text-[#EEE5D4] hover:bg-[#15392D] disabled:opacity-50"
+                              className="w-28 whitespace-nowrap rounded-lg bg-[#F2462E] px-3 py-1.5 text-center text-[11px] font-semibold text-[#FAF7F0] shadow-xs hover:bg-[#D93B25] disabled:opacity-50"
                             >
                               Restock +{item.recommended_cases}
                             </button>
@@ -552,13 +553,14 @@ export default function InventoryPredictorPage() {
                 })}
               </tbody>
             </table>
+            </div>
           )}
         </section>
 
         {/* Selected Product Forecast & Clear Insight */}
-        <section className="space-y-4 lg:col-span-5">
+        <section className="flex h-full flex-col justify-between gap-4 lg:col-span-5">
           {selected ? (
-            <div className="rounded-xl border border-[#DCD0BA] bg-[#F7F2E8] p-4 text-xs">
+            <div className="flex flex-1 flex-col justify-between rounded-xl border border-[#DCD0BA] bg-[#F7F2E8] p-4 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <div className="text-sm font-bold text-[#15392D]">{skuFriendlyName(selected.product_sku)}</div>
@@ -666,7 +668,7 @@ export default function InventoryPredictorPage() {
                 No restock orders placed yet. Click <strong>Restock</strong> on any product above to place an inbound restock order.
               </p>
             ) : (
-              <div className="mt-2.5 space-y-2">
+              <div className="mt-2.5 max-h-[200px] space-y-2 overflow-y-auto pr-1">
                 {forecast.recent_restock_orders.map((ord) => {
                   const isReceived = ord.status === "APPROVED";
                   return (
@@ -716,138 +718,6 @@ export default function InventoryPredictorPage() {
         initialTab="stock"
         onClose={() => setStockModalOpen(false)}
       />
-
-      {/* Stock Transfers, Adjustments & Immutable Transaction Ledger */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <form
-          onSubmit={handleRecordLedgerTx}
-          className="space-y-3 rounded-xl border border-[#DCD0BA] bg-[#FAF7F0] p-4 text-xs lg:col-span-5"
-        >
-          <div className="flex items-center gap-2 font-bold text-[#15392D]">
-            <ArrowLeftRight className="h-4 w-4 text-[#1D4A35]" />
-            <span>Atomic Stock Transfer &amp; Ledger Movement</span>
-          </div>
-          {ledgerPending ? (
-            <div className="rounded-lg border border-[#DFC99B] bg-[#F5E9CE] p-2.5 text-[11px] text-[#6B4A10]">
-              Apply migration 003 to enable atomic warehouse transfers and immutable ledger history.
-            </div>
-          ) : null}
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <select
-              value={txType}
-              onChange={(e) => setTxType(e.target.value as InventoryTransactionType | "TRANSFER")}
-              className="rounded-lg border border-[#DCD0BA] bg-[#F7F2E8] px-2.5 py-2"
-            >
-              <option value="STOCK_ADJUSTED">STOCK_ADJUSTED (+/-)</option>
-              <option value="STOCK_ISSUED">STOCK_ISSUED (-)</option>
-              <option value="STOCK_DAMAGED">STOCK_DAMAGED (-)</option>
-              <option value="STOCK_RETURNED">STOCK_RETURNED (+)</option>
-              <option value="OPENING_STOCK">OPENING_STOCK (+)</option>
-              <option value="TRANSFER">INTER-WAREHOUSE TRANSFER</option>
-            </select>
-            <select
-              value={txSkuId}
-              onChange={(e) => setTxSkuId(e.target.value)}
-              className="rounded-lg border border-[#DCD0BA] bg-[#F7F2E8] px-2.5 py-2"
-            >
-              {state.skus.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.sku_code} — {s.name}
-                </option>
-              ))}
-            </select>
-            <select
-              value={txWhId}
-              onChange={(e) => setTxWhId(e.target.value)}
-              className="rounded-lg border border-[#DCD0BA] bg-[#F7F2E8] px-2.5 py-2"
-            >
-              {scopedWarehouses.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {txType === "TRANSFER" ? `From: ${w.code}` : `${w.code} — ${w.name}`}
-                </option>
-              ))}
-            </select>
-            {txType === "TRANSFER" ? (
-              <select
-                value={txDestWhId}
-                onChange={(e) => setTxDestWhId(e.target.value)}
-                className="rounded-lg border border-[#DCD0BA] bg-[#F7F2E8] px-2.5 py-2"
-              >
-                {state.warehouses.map((w) => (
-                  <option key={w.id} value={w.id}>
-                    To: {w.code} — {w.name}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <input
-                type="number"
-                value={txQty}
-                onChange={(e) => setTxQty(Number(e.target.value))}
-                placeholder="Quantity"
-                className="font-mono-num rounded-lg border border-[#DCD0BA] bg-[#F7F2E8] px-2.5 py-2"
-              />
-            )}
-          </div>
-          {txType === "TRANSFER" ? (
-            <input
-              type="number"
-              min={1}
-              value={Math.abs(txQty)}
-              onChange={(e) => setTxQty(Math.abs(Number(e.target.value)))}
-              placeholder="Transfer Quantity"
-              className="font-mono-num w-full rounded-lg border border-[#DCD0BA] bg-[#F7F2E8] px-2.5 py-2"
-            />
-          ) : null}
-          <input
-            type="text"
-            value={txReason}
-            onChange={(e) => setTxReason(e.target.value)}
-            placeholder="Audit reason (required) *"
-            className="w-full rounded-lg border border-[#DCD0BA] bg-[#F7F2E8] px-2.5 py-2"
-          />
-          <button
-            type="submit"
-            disabled={busy || ledgerPending}
-            className="rounded-lg bg-[#1D4A35] px-4 py-2 font-semibold text-[#FAF7F0] disabled:opacity-50"
-          >
-            Record Stock Movement
-          </button>
-        </form>
-
-        <div className="rounded-xl border border-[#DCD0BA] bg-[#FAF7F0] p-4 text-xs lg:col-span-7">
-          <div className="mb-2.5 flex items-center gap-2 font-bold text-[#15392D]">
-            <History className="h-4 w-4 text-[#1D4A35]" />
-            <span>Immutable Inventory Transaction Ledger ({txLogs.length})</span>
-          </div>
-          {txLogs.length === 0 ? (
-            <p className="text-[#5C7065]">No ledger transactions recorded yet.</p>
-          ) : (
-            <div className="max-h-64 overflow-y-auto divide-y divide-[#E6DEC8]">
-              {txLogs.slice(0, 30).map((tx) => {
-                const wh = state.warehouses.find((w) => w.id === tx.warehouse_id);
-                const sku = state.skus.find((s) => s.id === tx.sku_id);
-                return (
-                  <div key={tx.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                    <div>
-                      <div className="font-semibold text-[#15392D]">
-                        {tx.transaction_type} · {wh?.code ?? "WH"} · {sku?.sku_code ?? "SKU"}
-                      </div>
-                      <div className="text-[11px] text-[#5C7065]">{tx.reason}</div>
-                    </div>
-                    <div className="font-mono-num text-right text-[11px]">
-                      <div className="font-semibold text-[#15392D]">
-                        {tx.previous_quantity} → {tx.new_quantity} {tx.unit}
-                      </div>
-                      <div className="text-[#5C7065]">{new Date(tx.occurred_at).toLocaleString()}</div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </div>
     </div>
   );
 }

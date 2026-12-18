@@ -130,17 +130,8 @@ export default function ShipmentDetailPage({ params }: { params: Promise<{ id: s
           <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="font-mono-num text-xl font-bold text-[#15392D]">{shipment.tracking_code}</h1>
             <span style={{ color: statusColor(shipment.display_status) }} className="text-xs font-semibold">
-              ● {shipment.current_status}
-              {shipment.display_status !== shipment.current_status ? ` · ${shipment.display_status}` : ""}
+              ● {(shipment.current_status ?? "").replace(/_/g, " ")}
             </span>
-            <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${priorityBadgeStyle(shipment.priority)}`}>
-              {shipment.priority}
-            </span>
-            <HealthPill score={shipment.health_score} band={shipment.health_band} />
-            <span className="font-mono-num rounded-full border border-[#DCD0BA] bg-[#F7F2E8] px-2.5 py-0.5 text-xs font-medium text-[#15392D]">
-              SLA risk: {shipment.sla_risk_pct ?? 0}%
-            </span>
-            <SourceBadge source={shipment.data_source} />
           </div>
           <div className="text-xs text-[#5C7065]">
             {shipment.origin_name} → {shipment.destination_name} · {shipment.product_sku} · {shipment.quantity_cases} cases (

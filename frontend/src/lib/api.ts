@@ -416,17 +416,36 @@ export const api = {
 
   // ---------------------------------------------------------------- Agentic AI copilot
   async getAgentStatus(): Promise<AgentStatus> {
-    if (IS_MOCK_MODE || IS_SUPABASE_MODE) return { enabled: false, model: null, mode: "fallback", pending_proposals: 0 };
+    if (IS_SUPABASE_MODE) return { enabled: true, model: "gemini-2.5-flash-lite", mode: "gemini", pending_proposals: 0 };
+    if (IS_MOCK_MODE) return { enabled: false, model: null, mode: "fallback", pending_proposals: 0 };
     return request<AgentStatus>("/agent/status");
   },
 
   async explainShipment(shipmentId: string): Promise<AgentResponse> {
-    if (IS_MOCK_MODE || IS_SUPABASE_MODE) return mockAgentAnswer(shipmentId);
+    if (IS_SUPABASE_MODE) {
+      const res = await fetch("/api/agent", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ shipment_id: shipmentId }),
+      });
+      if (!res.ok) throw new Error("AI Copilot request failed");
+      return (await res.json()) as AgentResponse;
+    }
+    if (IS_MOCK_MODE) return mockAgentAnswer(shipmentId);
     return request<AgentResponse>(`/agent/explain/${encodeURIComponent(shipmentId)}`, { method: "POST" });
   },
 
   async agentChat(message: string, shipmentId?: string, history: AgentChatTurn[] = []): Promise<AgentResponse> {
-    if (IS_MOCK_MODE || IS_SUPABASE_MODE) return mockAgentAnswer(shipmentId);
+    if (IS_SUPABASE_MODE) {
+      const res = await fetch("/api/agent", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message, shipment_id: shipmentId, history: history.slice(-8) }),
+      });
+      if (!res.ok) throw new Error("AI Copilot request failed");
+      return (await res.json()) as AgentResponse;
+    }
+    if (IS_MOCK_MODE) return mockAgentAnswer(shipmentId);
     return request<AgentResponse>("/agent/chat", {
       method: "POST",
       body: JSON.stringify({ message, shipment_id: shipmentId, history: history.slice(-8) }),

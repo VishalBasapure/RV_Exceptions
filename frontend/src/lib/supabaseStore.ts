@@ -1563,7 +1563,7 @@ class CacheFirstSupabaseStore {
           : [mapped, ...this.cache.shipments];
         this.pushTicker({
           type: "shipment.updated",
-          title: `${mapped.tracking_code} · ${mapped.display_status.replace(/_/g, " ")}`,
+          title: `${mapped.tracking_code} · ${(mapped.display_status ?? mapped.current_status ?? "").replace(/_/g, " ")}`,
           detail: mapped.last_telemetry_at ? `GPS ${mapped.current_lat?.toFixed(4)}, ${mapped.current_lng?.toFixed(4)}` : "Live status synced",
           severity: mapped.signal_lost || mapped.display_status === "DELAYED" ? "risk" : "healthy",
           shipment_id: mapped.id,
@@ -2305,7 +2305,7 @@ class CacheFirstSupabaseStore {
               id: `tick-${s.id}`,
               type: "shipment.updated",
               timestamp: s.last_event_at ?? new Date().toISOString(),
-              title: `${s.tracking_code} · ${s.display_status.replace(/_/g, " ")}`,
+              title: `${s.tracking_code} · ${(s.display_status ?? s.current_status ?? "").replace(/_/g, " ")}`,
               detail: `${s.origin_code} → ${s.destination_code}`,
               severity: s.signal_lost || s.display_status === "DELAYED" ? "risk" : "healthy",
               shipment_id: s.id,

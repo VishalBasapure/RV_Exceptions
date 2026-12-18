@@ -33,13 +33,15 @@ export default function OpsPage() {
   const uniqueUsers = useMemo(() => {
     const map = new Map<string, string>();
     for (const log of scopedActivityLogs) {
-      map.set(log.user_id, log.user_name);
+      if (log.user_id) {
+        map.set(log.user_id, log.user_name || "User");
+      }
     }
     return Array.from(map.entries());
   }, [scopedActivityLogs]);
 
   const uniqueTypes = useMemo(() => {
-    return Array.from(new Set(scopedActivityLogs.map((l) => l.activity_type))).sort();
+    return Array.from(new Set(scopedActivityLogs.map((l) => l.activity_type).filter(Boolean))).sort();
   }, [scopedActivityLogs]);
 
   const warehouseName = (whId?: string | null) => {

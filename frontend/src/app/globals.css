@@ -58,6 +58,34 @@ select:not([data-raw-select]) {
   font-family: var(--font-sans);
 }
 
+@keyframes truck-drive {
+  0% {
+    transform: translateX(-28px);
+  }
+  100% {
+    transform: translateX(220px);
+  }
+}
+
+.animate-truck-drive {
+  animation: truck-drive 7s linear infinite;
+}
+
+@keyframes pop-in {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-pop-in {
+  animation: pop-in 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
 .leaflet-tile-pane {
   filter: sepia(0.16) saturate(0.82) brightness(0.98) contrast(0.96);
 }

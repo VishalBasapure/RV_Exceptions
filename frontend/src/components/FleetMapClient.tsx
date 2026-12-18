@@ -345,7 +345,7 @@ export function FleetMapClient({
                       {s.origin_code} → {s.destination_name}
                     </div>
                     <div className="mt-1 font-medium">
-                      {s.display_status.replace(/_/g, " ")} · {s.speed_kmh ?? 0} km/h
+                      {(s.display_status ?? s.current_status ?? "").replace(/_/g, " ")} · {s.speed_kmh ?? 0} km/h
                     </div>
                     <div className="mt-1 font-mono-num text-[10px] text-[#5C7065]">
                       GPS: {s.current_lat!.toFixed(5)}, {s.current_lng!.toFixed(5)}

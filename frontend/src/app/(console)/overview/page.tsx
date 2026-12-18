@@ -12,7 +12,6 @@ import { InfoEye } from "@/components/InfoEye";
 import { useToast } from "@/components/Toast";
 import { Ticker } from "@/components/Ticker";
 import { SupplyChainControlModal, type ControlTab } from "@/components/SupplyChainControlModal";
-import { DriverFleetPanel } from "@/components/DriverFleetPanel";
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -259,7 +258,7 @@ export default function OverviewPage() {
   let cumulativeDash = 0;
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-1 flex-col justify-between gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <div className="flex items-center gap-2 text-[10px] font-semibold tracking-widest text-[#5C7065] uppercase">
@@ -277,9 +276,9 @@ export default function OverviewPage() {
               setControlTab("delivery");
               setControlOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#1D4A35] px-3 py-1.5 text-xs font-semibold text-[#EEE5D4] shadow-xs hover:bg-[#15392D]"
+            className="inline-flex items-center gap-2 rounded-lg bg-[#F2462E] px-4 py-2.5 text-xs font-semibold text-[#FAF7F0] shadow-xs hover:bg-[#D93B25]"
           >
-            <Truck className="h-3.5 w-3.5" />
+            <Truck className="h-4 w-4" />
             Log Delivery
           </button>
         </div>
@@ -316,8 +315,8 @@ export default function OverviewPage() {
       ) : null}
 
       {/* Row 2 — Live Shipments (8 cols) + Warehouse Utilization (4 cols) */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <section className="rounded-xl border border-[#DCD0BA] bg-[#F7F2E8] p-4 shadow-xs lg:col-span-8">
+      <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-12">
+        <section className="flex h-full flex-col justify-between rounded-xl border border-[#DCD0BA] bg-[#F7F2E8] p-4 shadow-xs lg:col-span-8">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Truck className="h-4 w-4 text-[#1D4A35]" />
@@ -381,7 +380,7 @@ export default function OverviewPage() {
                         : "bg-[#DFE8D3] text-[#1D4A35]"
                     }`}
                   >
-                    ● {selectedShipment.display_status.replace("_", " ")}
+                    ● {(selectedShipment.display_status ?? selectedShipment.current_status ?? "ORDER_PLACED").replace(/_/g, " ")}
                   </span>
                 </div>
                 <div className="mt-1 text-xs text-[#5C7065]">
@@ -452,7 +451,7 @@ export default function OverviewPage() {
         </section>
 
         {/* Warehouse Utilization */}
-        <section className="flex flex-col justify-between rounded-xl border border-[#DCD0BA] bg-[#F7F2E8] p-4 shadow-xs lg:col-span-4">
+        <section className="flex h-full flex-col justify-between rounded-xl border border-[#DCD0BA] bg-[#F7F2E8] p-4 shadow-xs lg:col-span-4">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Warehouse className="h-4 w-4 text-[#1D4A35]" />
@@ -531,12 +530,10 @@ export default function OverviewPage() {
         </section>
       </div>
 
-      <DriverFleetPanel compact />
-
       {/* Row 3 — Inventory Health Donut, Demand Forecast / Live Feed, No Cap Delivery Insights */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+      <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-12">
         {/* Inventory / Fleet Health Donut */}
-        <section className="rounded-xl border border-[#DCD0BA] bg-[#F7F2E8] p-4 shadow-xs lg:col-span-4">
+        <section className="flex h-full flex-col justify-between rounded-xl border border-[#DCD0BA] bg-[#F7F2E8] p-4 shadow-xs lg:col-span-4">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Package className="h-4 w-4 text-[#1D4A35]" />
@@ -600,7 +597,7 @@ export default function OverviewPage() {
         </section>
 
         {/* Corridor Throughput / Activity Feed */}
-        <section className="flex flex-col rounded-xl border border-[#DCD0BA] bg-[#F7F2E8] p-4 shadow-xs lg:col-span-4">
+        <section className="flex h-full flex-col justify-between rounded-xl border border-[#DCD0BA] bg-[#F7F2E8] p-4 shadow-xs lg:col-span-4">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <BarChart2 className="h-4 w-4 text-[#1D4A35]" />
@@ -684,7 +681,7 @@ export default function OverviewPage() {
         </section>
 
         {/* No Cap Delivery Operational Insights (Dark Forest Green Panel) */}
-        <section className="flex flex-col justify-between rounded-xl bg-[#15392D] p-4 text-[#FFF8ED] shadow-xs lg:col-span-4">
+        <section className="flex h-full flex-col justify-between rounded-xl bg-[#15392D] p-4 text-[#FFF8ED] shadow-xs lg:col-span-4">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
               <h2 className="text-sm font-semibold text-[#FFF8ED]">No Cap Delivery Insights</h2>
@@ -730,7 +727,7 @@ export default function OverviewPage() {
               {topInsight ? (
                 <div className="flex items-center justify-between gap-2 rounded-lg border border-[#EEE5D4]/20 bg-[#1D4A35]/70 px-3 py-2 text-[11px] text-[#EEE5D4]">
                   <span className="truncate">
-                    <strong>Delivery watch:</strong> {topInsight.tracking_code} ({topInsight.display_status.replace("_", " ")})
+                    <strong>Delivery watch:</strong> {topInsight.tracking_code} ({(topInsight.display_status ?? topInsight.current_status ?? "").replace(/_/g, " ")})
                   </span>
                   <Link href={`/shipments/${topInsight.id}`} className="shrink-0 font-semibold underline">
                     Inspect
@@ -742,7 +739,7 @@ export default function OverviewPage() {
             <div className="mt-3 rounded-xl bg-[#FAF7F0] p-4 text-[#15392D]">
               <div className="flex items-center gap-1.5 text-[10px] font-bold tracking-wider text-[#F2462E] uppercase">
                 <AlertTriangle className="h-3.5 w-3.5" />
-                ATTENTION REQUIRED · {topInsight.display_status.replace("_", " ")}
+                ATTENTION REQUIRED · {(topInsight.display_status ?? topInsight.current_status ?? "").replace(/_/g, " ")}
               </div>
               <div className="mt-1 font-mono-num text-sm font-bold text-[#15392D]">
                 {topInsight.tracking_code} · {topInsight.product_sku}

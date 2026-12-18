@@ -4,12 +4,8 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useSupplyChain } from "@/components/Providers";
-import { formatRelativeMinutes, formatSignalAge, priorityBadgeStyle, statusColor } from "@/lib/format";
-import { HealthPill } from "@/components/HealthPill";
-import { SourceBadge } from "@/components/SourceBadge";
-import { InfoEye } from "@/components/InfoEye";
+import { formatRelativeMinutes, formatSignalAge, statusColor } from "@/lib/format";
 import { DispatchModal } from "@/components/DispatchModal";
-import { DriverFleetPanel } from "@/components/DriverFleetPanel";
 import { Plus, Search } from "lucide-react";
 
 export default function ShipmentsBoardPage() {
@@ -46,7 +42,7 @@ export default function ShipmentsBoardPage() {
   const clockNow = state.simStatus.sim_now;
 
   return (
-    <div className="space-y-4">
+    <div className="flex w-full flex-1 flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-[#15392D]">Shipments Board</h1>
@@ -55,9 +51,9 @@ export default function ShipmentsBoardPage() {
         <button
           type="button"
           onClick={() => setDispatchOpen(true)}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-[#1D4A35] px-3.5 py-2 text-xs font-semibold text-[#EEE5D4] hover:bg-[#15392D]"
+          className="inline-flex items-center gap-2 rounded-lg bg-[#F2462E] px-4 py-2.5 text-xs font-semibold text-[#FAF7F0] shadow-xs hover:bg-[#D93B25]"
         >
-          <Plus className="h-3.5 w-3.5" />
+          <Plus className="h-4 w-4" />
           Dispatch Shipment
         </button>
       </div>
@@ -130,34 +126,15 @@ export default function ShipmentsBoardPage() {
         </div>
       ) : (
         <>
-          <div className="hidden overflow-x-auto rounded-xl border border-[#DCD0BA] bg-[#F7F2E8] md:block">
+          <div className="hidden max-h-[calc(100vh-240px)] overflow-auto rounded-xl border border-[#DCD0BA] bg-[#F7F2E8] md:block">
             <table className="w-full border-collapse text-left text-xs">
-              <thead>
+              <thead className="sticky top-0 z-10">
                 <tr className="border-b border-[#DCD0BA] bg-[#EFE8D9] text-[11px] font-semibold text-[#5C7065] uppercase">
-                  <th className="px-3.5 py-2.5">Tracking</th>
-                  <th className="px-3.5 py-2.5">Route</th>
-                  <th className="px-3.5 py-2.5">Cargo & Driver</th>
-                  <th className="px-3.5 py-2.5">Priority</th>
-                  <th className="px-3.5 py-2.5">Display Status</th>
-                  <th className="px-3.5 py-2.5">
-                    <span className="inline-flex items-center gap-1">
-                      Health
-                      <InfoEye title="Shipment Health" description="0-100 operational score factoring SLA buffer, route delays, and GPS freshness." />
-                    </span>
-                  </th>
-                  <th className="px-3.5 py-2.5">
-                    <span className="inline-flex items-center gap-1">
-                      SLA Risk
-                      <InfoEye title="SLA Risk" description="Estimated probability of missing the promised delivery window." />
-                    </span>
-                  </th>
-                  <th className="px-3.5 py-2.5">ETA / Signal</th>
-                  <th className="px-3.5 py-2.5">
-                    <span className="inline-flex items-center gap-1">
-                      Source
-                      <InfoEye title="Telemetry Origin" description="DEVICE = live mobile driver GPS; MANUAL = warehouse/operator milestone entry; API = external webhook." />
-                    </span>
-                  </th>
+                  <th className="px-4 py-3">Tracking</th>
+                  <th className="px-4 py-3">Route</th>
+                  <th className="px-4 py-3">Cargo &amp; Driver</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3">ETA / Signal</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#DCD0BA]/70">
@@ -167,12 +144,12 @@ export default function ShipmentsBoardPage() {
                     onClick={() => router.push(`/shipments/${s.id}`)}
                     className="cursor-pointer transition-colors hover:bg-[#EFE7D8]"
                   >
-                    <td className="px-3.5 py-3 font-mono-num font-bold text-[#15392D]">
+                    <td className="px-4 py-3 font-mono-num font-bold text-[#15392D]">
                       <Link href={`/shipments/${s.id}`} onClick={(e) => e.stopPropagation()} className="hover:underline">
                         {s.tracking_code}
                       </Link>
                     </td>
-                    <td className="px-3.5 py-3">
+                    <td className="px-4 py-3">
                       <div className="font-semibold text-[#15392D]">
                         {s.origin_code} → {s.destination_code}
                       </div>
@@ -180,7 +157,7 @@ export default function ShipmentsBoardPage() {
                         {s.corridor_label} · {Math.round(s.route_progress_km)}/{Math.round(s.planned_distance_km)} km
                       </div>
                     </td>
-                    <td className="px-3.5 py-3">
+                    <td className="px-4 py-3">
                       <div className="font-mono-num font-medium text-[#15392D]">
                         {s.product_sku} ({s.quantity_cases} cs)
                       </div>
@@ -188,30 +165,16 @@ export default function ShipmentsBoardPage() {
                         {s.truck_code ?? "Unassigned"} · {s.driver_name ?? "—"}
                       </div>
                     </td>
-                    <td className="px-3.5 py-3">
-                      <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${priorityBadgeStyle(s.priority)}`}>
-                        {s.priority}
-                      </span>
+                    <td className="px-4 py-3 font-semibold" style={{ color: statusColor(s.display_status) }}>
+                      ● {(s.display_status ?? s.current_status ?? "").replace(/_/g, " ")}
                     </td>
-                    <td className="px-3.5 py-3 font-semibold" style={{ color: statusColor(s.display_status) }}>
-                      ● {s.display_status}
-                    </td>
-                    <td className="px-3.5 py-3">
-                      <HealthPill score={s.health_score} band={s.health_band} />
-                    </td>
-                    <td className="px-3.5 py-3 font-mono-num font-semibold text-[#15392D]">
-                      {s.sla_risk_pct !== null ? `${s.sla_risk_pct}%` : "—"}
-                    </td>
-                    <td className="px-3.5 py-3">
+                    <td className="px-4 py-3">
                       <div className="font-mono-num font-medium text-[#15392D]">
                         {s.current_status === "DELIVERED" ? "Delivered" : formatRelativeMinutes(s.promised_at, clockNow)}
                       </div>
                       <div className="font-mono-num text-[11px] text-[#5C7065]">
                         {formatSignalAge(s.last_telemetry_at, clockNow)}
                       </div>
-                    </td>
-                    <td className="px-3.5 py-3">
-                      <SourceBadge source={s.data_source} />
                     </td>
                   </tr>
                 ))}
@@ -228,18 +191,14 @@ export default function ShipmentsBoardPage() {
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono-num font-bold text-[#15392D]">{s.tracking_code}</span>
-                  <SourceBadge source={s.data_source} />
+                  <span style={{ color: statusColor(s.display_status) }} className="font-semibold">
+                    {(s.display_status ?? s.current_status ?? "").replace(/_/g, " ")}
+                  </span>
                 </div>
                 <div className="mt-1 flex items-center justify-between text-[#5C7065]">
                   <span>
                     {s.origin_code} → {s.destination_code} ({s.truck_code})
                   </span>
-                  <span style={{ color: statusColor(s.display_status) }} className="font-semibold">
-                    {s.display_status}
-                  </span>
-                </div>
-                <div className="mt-2 flex items-center justify-between">
-                  <HealthPill score={s.health_score} band={s.health_band} />
                   <span className="font-mono-num font-medium text-[#15392D]">{formatRelativeMinutes(s.promised_at, clockNow)}</span>
                 </div>
               </Link>
@@ -247,8 +206,6 @@ export default function ShipmentsBoardPage() {
           </div>
         </>
       )}
-
-      <DriverFleetPanel />
 
       <DispatchModal
         open={dispatchOpen}

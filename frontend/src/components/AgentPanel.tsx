@@ -218,7 +218,7 @@ export function AgentPanel({ shipmentId, trackingCode }: { shipmentId: string; t
     <div className="rounded-xl border border-[#DCD0BA] bg-[#F7F2E8] p-4 text-xs">
       <div className="flex items-center gap-2">
         <Bot className="h-4 w-4 text-[#1D4A35]" />
-        <span className="font-semibold tracking-wider text-[#15392D] uppercase">MifflinOps AI Copilot</span>
+        <span className="font-semibold tracking-wider text-[#15392D] uppercase">No Cap Delivery AI Copilot</span>
         <span className="flex-1" />
         <ModeBadge res={res} />
       </div>

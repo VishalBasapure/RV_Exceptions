@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useSupplyChain } from "@/components/Providers";
 import { BulkImportPanel } from "@/components/BulkImportPanel";
+import { PageSkeleton } from "@/components/PageSkeleton";
 import { SupplierQualityReportCharts } from "@/components/SupplierQualityReportCharts";
 import { useToast } from "@/components/Toast";
 import {
@@ -655,7 +656,7 @@ export default function ProcurementPage() {
         </div>
       ) : null}
 
-      {loading ? <div className="h-56 animate-pulse rounded-xl border border-[#DCD0BA] bg-[#F7F2E8]" /> : null}
+      {loading ? <PageSkeleton rows={2} /> : null}
 
       {/* TAB 1: SUPPLIERS & QUALITY REPORT (VISUALIZED) */}
       {!loading && tab === "suppliers" && !isInventoryStaff ? (

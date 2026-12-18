@@ -1,14 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, clearSession, saveSession } from "@/lib/api";
 import { createClient } from "@/lib/supabase/client";
 import { useRealtimeStream } from "@/lib/sse";
 import { useSupplyChain } from "@/components/Providers";
-import { formatUtcTime } from "@/lib/format";
-import { DispatchModal } from "./DispatchModal";
+import { PageSkeleton } from "@/components/PageSkeleton";
 import type { SaaSContext, User } from "@/types/domain";
 import {
   Bell,
@@ -36,6 +36,8 @@ import {
   Truck,
   Warehouse as WarehouseIcon,
 } from "lucide-react";
+
+const LottiePulse = dynamic(() => import("@/components/LottiePulse").then((m) => m.LottiePulse), { ssr: false });
 
 interface NavItem {
   href: string;
@@ -165,6 +167,7 @@ export function ConsoleShell({
   useRealtimeStream();
   const {
     state,
+    hydrated,
     scopedOverviewStats,
     scopedWarehouses,
     selectedWarehouseId,
@@ -173,6 +176,19 @@ export function ConsoleShell({
     clearTenantSession,
     flushSyncNow,
   } = useSupplyChain();
+  const [showSplash, setShowSplash] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (!sessionStorage.getItem("nocap_intro_seen")) {
+      setShowSplash(true);
+      const t = setTimeout(() => {
+        sessionStorage.setItem("nocap_intro_seen", "1");
+        setShowSplash(false);
+      }, 700);
+      return () => clearTimeout(t);
+    }
+  }, []);
 
   const [user, setUser] = useState<User | null>(initialUser);
   const [avatarFailed, setAvatarFailed] = useState(false);
@@ -307,7 +323,7 @@ export function ConsoleShell({
   const showAvatarImg = Boolean(user?.avatar_url && !avatarFailed);
 
   return (
-    <div className="flex min-h-screen bg-[#EEE5D4] text-[#15392D]">
+    <div className="flex min-h-screen bg-[#EEE5D4] text-[#15392D] md:h-screen md:overflow-hidden">
       <aside
         className={`sticky top-0 hidden h-screen shrink-0 flex-col justify-between bg-[#15392D] text-[#EEE5D4] transition-all duration-200 md:flex ${
           collapsed ? "w-[72px]" : "w-[236px]"
@@ -381,7 +397,36 @@ export function ConsoleShell({
           </nav>
         </div>
 
-        <div className="border-t border-[#EEE5D4]/15 p-3">
+        <div className="mt-auto">
+          {!collapsed ? (
+            <div className="px-3 pb-2.5">
+              <div className="relative h-14 w-full overflow-hidden rounded-xl border border-[#EEE5D4]/15 bg-[#1D4A35]/50">
+                {/* Roadside Pine Trees */}
+                <svg
+                  viewBox="0 0 212 56"
+                  className="pointer-events-none absolute inset-0 h-full w-full"
+                  preserveAspectRatio="none"
+                >
+                  <polygon points="18,44 24,24 30,44" fill="#3C6B50" />
+                  <rect x="23" y="44" width="2" height="5" fill="#7D5A3C" />
+                  <polygon points="56,44 63,20 70,44" fill="#4D7F62" />
+                  <rect x="62" y="44" width="2" height="5" fill="#7D5A3C" />
+                  <polygon points="118,44 124,26 130,44" fill="#3C6B50" />
+                  <rect x="123" y="44" width="2" height="5" fill="#7D5A3C" />
+                  <polygon points="164,44 172,18 180,44" fill="#4D7F62" />
+                  <rect x="171" y="44" width="2" height="5" fill="#7D5A3C" />
+                  <polygon points="194,44 199,28 204,44" fill="#3C6B50" />
+                  <rect x="198" y="44" width="2" height="5" fill="#7D5A3C" />
+                </svg>
+                <div className="absolute right-0 bottom-2 left-0 border-b-2 border-dashed border-[#EEE5D4]/30" />
+                <div className="animate-truck-drive absolute bottom-2 left-0 flex items-center text-[#F57C3A]">
+                  <Truck className="h-6 w-6 fill-[#F2462E]/25 stroke-[#F57C3A]" />
+                </div>
+              </div>
+            </div>
+          ) : null}
+
+          <div className="border-t border-[#EEE5D4]/15 p-3">
           {user ? (
             <div className="flex items-center justify-between gap-2 rounded-lg bg-[#1D4A35]/70 px-2.5 py-2">
               <div className="flex items-center gap-2.5 overflow-hidden">
@@ -418,10 +463,11 @@ export function ConsoleShell({
               ) : null}
             </div>
           ) : null}
+          </div>
         </div>
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col md:h-screen md:overflow-hidden">
         <header className="sticky top-0 z-40 border-b border-[#DCD0BA] bg-[#EEE5D4]/95 px-4 py-2.5 backdrop-blur md:px-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 text-xs">
@@ -482,69 +528,30 @@ export function ConsoleShell({
                   <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[#F2462E]" />
                 ) : null}
               </Link>
-
-              <div ref={profileMenuRef} className="relative">
-                <button
-                  type="button"
-                  onClick={() => setProfileMenuOpen((open) => !open)}
-                  className="inline-flex items-center gap-2 rounded-lg border border-[#DCD0BA] bg-[#F8F4EC] py-1 pr-2 pl-1.5 text-xs font-medium text-[#15392D] transition-colors hover:bg-[#FAF7F0]"
-                  aria-expanded={profileMenuOpen}
-                  aria-haspopup="menu"
-                  title={user?.email || "Account menu"}
-                >
-                  {showAvatarImg ? (
-                    <img
-                      src={user?.avatar_url ?? undefined}
-                      alt={user?.full_name ?? "User avatar"}
-                      referrerPolicy="no-referrer"
-                      onError={() => setAvatarFailed(true)}
-                      className="h-6 w-6 rounded-full object-cover"
-                    />
-                  ) : (
-                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#1D4A35] text-[10px] font-bold text-[#EEE5D4]">
-                      {initials}
-                    </span>
-                  )}
-                  <span className="hidden max-w-[130px] truncate font-semibold sm:inline">
-                    {accountDisplayName}
-                  </span>
-                  <ChevronDown className="h-3.5 w-3.5 text-[#5C7065]" />
-                </button>
-
-                {profileMenuOpen ? (
-                  <div
-                    role="menu"
-                    className="absolute right-0 z-50 mt-1.5 w-64 rounded-xl border border-[#DCD0BA] bg-[#FAF7F0] p-2 shadow-lg"
-                  >
-                    <div className="border-b border-[#E6DEC8] px-2.5 py-2">
-                      <div className="truncate text-xs font-semibold text-[#15392D]">
-                        {accountDisplayName}
-                      </div>
-                      {user?.email ? (
-                        <div className="truncate text-[11px] text-[#5C7065]">{user.email}</div>
-                      ) : null}
-                      <div className="mt-1 inline-block rounded bg-[#DFE8D3] px-2 py-0.5 text-[10px] font-semibold text-[#1D4A35]">
-                        {effectiveRole.replace("_", " ")} · {orgName}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      disabled={loggingOut}
-                      onClick={() => void handleLogout()}
-                      className="mt-1.5 flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-[#C9331E] transition-colors hover:bg-[#FBEAE6] disabled:opacity-50"
-                    >
-                      <LogOut className="h-3.5 w-3.5" />
-                      <span>{loggingOut ? "Signing out..." : "Logout"}</span>
-                    </button>
-                  </div>
-                ) : null}
-              </div>
             </div>
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-[1440px] flex-1 p-4 pb-20 md:p-6 md:pb-8">{children}</main>
+        <main className="flex w-full flex-1 flex-col overflow-y-auto p-4 pb-20 md:p-5 md:pb-6">
+          {showSplash ? (
+            <div className="flex flex-1 flex-col items-center justify-center gap-3">
+              <div className="relative flex h-28 w-28 items-center justify-center">
+                <LottiePulse className="absolute inset-0" />
+                <svg width="42" height="42" viewBox="0 0 32 32" fill="none" className="relative z-10">
+                  <path d="M16 3L28 9.8V22.2L16 29L4 22.2V9.8L16 3Z" fill="#15392D" />
+                  <path d="M16 7.5L23.5 11.8V20.2L16 24.5L8.5 20.2V11.8L16 7.5Z" fill="#B68A52" />
+                  <path d="M4 9.8L16 16.5M16 16.5L22.5 12.8M16 16.5V29" stroke="#EEE5D4" strokeWidth="1.6" />
+                </svg>
+              </div>
+              <div className="text-sm font-bold tracking-tight text-[#15392D]">No Cap Delivery</div>
+              <div className="text-xs text-[#5C7065]">Loading your supply chain workspace…</div>
+            </div>
+          ) : !hydrated ? (
+            <PageSkeleton rows={2} />
+          ) : (
+            <div className="animate-pop-in flex w-full flex-1 flex-col">{children}</div>
+          )}
+        </main>
       </div>
 
       <nav className="fixed right-0 bottom-0 left-0 z-40 flex items-center justify-around border-t border-[#DCD0BA] bg-[#F8F4EC]/95 py-2 backdrop-blur md:hidden">

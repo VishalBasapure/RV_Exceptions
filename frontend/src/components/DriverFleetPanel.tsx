@@ -30,8 +30,8 @@ export function DriverFleetPanel({ compact = false }: { compact?: boolean }) {
       const latestShipment = activeShipment ?? matchingShipments[0] ?? null;
       const vehicle = state.vehicles.find(
         (v) =>
-          v.current_shipment_id === latestShipment?.id ||
-          v.driver_name.toLowerCase() === driverName.toLowerCase()
+          (latestShipment?.id && v.current_shipment_id === latestShipment.id) ||
+          (v.driver_name ?? "").toLowerCase() === driverName.toLowerCase()
       );
       const hasDeviceGps =
         latestShipment != null &&
