@@ -540,3 +540,71 @@ export async function fetchShipmentEvidence(shipmentId: string): Promise<{
   }
   return { items: (data ?? []) as ShipmentEvidence[], migrationPending: false };
 }
+
+export async function createRestockPurchaseOrderFromInventory(input: {
+  orgId: string;
+  warehouseId: string;
+  skuId: string;
+  skuCode: string;
+  quantity: number;
+  canAutoApprove: boolean;
+  fallbackUnitPrice?: number;
+}): Promise<{ created: true; po: PurchaseOrder } | { created: false; reason: "NO_SUPPLIER_FOR_WAREHOUSE" | "MIGRATION_PENDING" }> {
+  const [supRes, swRes] = await Promise.all([
+    fetchSuppliers(input.orgId),
+    fetchSupplierWarehouses(input.orgId),
+  ]);
+  if (supRes.migrationPending) {
+    return { created: false, reason: "MIGRATION_PENDING" };
+  }
+
+  const activeSuppliers = supRes.items.filter((s) => s.status === "ACTIVE");
+  let eligibleSuppliers = activeSuppliers;
+  if (!swRes.migration004Pending && swRes.items.length > 0) {
+    const assignedIds = new Set(
+      swRes.items.filter((sw) => sw.warehouse_id === input.warehouseId).map((sw) => sw.supplier_id)
+    );
+    eligibleSuppliers = activeSuppliers.filter((s) => assignedIds.has(s.id));
+  }
+
+  if (eligibleSuppliers.length === 0) {
+    return { created: false, reason: "NO_SUPPLIER_FOR_WAREHOUSE" };
+  }
+
+  const spList = await fetchSupplierProducts(input.orgId).catch(() => []);
+  const eligibleIds = new Set(eligibleSuppliers.map((s) => s.id));
+  const preferredLink = spList.find(
+    (sp) => sp.sku_id === input.skuId && eligibleIds.has(sp.supplier_id) && sp.is_preferred
+  );
+  const anyLink =
+    preferredLink ?? spList.find((sp) => sp.sku_id === input.skuId && eligibleIds.has(sp.supplier_id));
+  const chosenSupplierId = anyLink?.supplier_id ?? eligibleSuppliers[0].id;
+  const unitPrice = anyLink?.agreed_purchase_price ?? input.fallbackUnitPrice ?? 0;
+
+  const poNumber = `PO-${Date.now().toString().slice(-6)}`;
+  const po = await createPurchaseOrder(input.orgId, {
+    supplier_id: chosenSupplierId,
+    warehouse_id: input.warehouseId,
+    po_number: poNumber,
+    notes: `Auto-generated from low-stock restock (${input.skuCode} · ${input.quantity} cases)`,
+    submit_for_approval: true,
+    items: [
+      {
+        sku_id: input.skuId,
+        quantity_ordered: Math.max(1, Math.round(input.quantity)),
+        unit_price: unitPrice,
+      },
+    ],
+  });
+
+  if (input.canAutoApprove) {
+    try {
+      await approvePurchaseOrder(input.orgId, po.id, true);
+      po.status = "ORDERED";
+    } catch {
+      // Leave as PENDING_APPROVAL if caller lacks can_approve_po
+    }
+  }
+
+  return { created: true, po };
+}
