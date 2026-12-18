@@ -140,16 +140,20 @@ function interpolatePoints(coords: [number, number][], subdivisions = 6): RouteP
   raw.push(coords[coords.length - 1]);
 
   let cum = 0;
-  return raw.map(([lat, lng], idx) => {
-    if (idx > 0) {
-      cum += haversineKm(raw[idx - 1][0], raw[idx - 1][1], lat, lng);
-    }
-    return {
-      lat: Number(lat.toFixed(6)),
-      lng: Number(lng.toFixed(6)),
-      cum_km: Number(cum.toFixed(3)),
-    };
-  });
+  return raw
+    .filter((pt) => Array.isArray(pt) && Number.isFinite(Number(pt[0])) && Number.isFinite(Number(pt[1])))
+    .map(([rawLat, rawLng], idx, arr) => {
+      const lat = Number(rawLat);
+      const lng = Number(rawLng);
+      if (idx > 0) {
+        cum += haversineKm(Number(arr[idx - 1][0]), Number(arr[idx - 1][1]), lat, lng);
+      }
+      return {
+        lat: Number(lat.toFixed(6)),
+        lng: Number(lng.toFixed(6)),
+        cum_km: Number(cum.toFixed(3)),
+      };
+    });
 }
 
 export function buildRouteForHubs(origin: HubLocation, dest: HubLocation): BakedRoute {
@@ -174,12 +178,16 @@ export function buildRouteForHubs(origin: HubLocation, dest: HubLocation): Baked
       points: pts,
     };
   }
-  const midLat = (origin.lat + dest.lat) / 2 + 0.04;
-  const midLng = (origin.lng + dest.lng) / 2 - 0.04;
+  const oLat = Number.isFinite(Number(origin?.lat)) ? Number(origin.lat) : 12.9716;
+  const oLng = Number.isFinite(Number(origin?.lng)) ? Number(origin.lng) : 77.5946;
+  const dLat = Number.isFinite(Number(dest?.lat)) ? Number(dest.lat) : oLat;
+  const dLng = Number.isFinite(Number(dest?.lng)) ? Number(dest.lng) : oLng;
+  const midLat = (oLat + dLat) / 2 + 0.04;
+  const midLng = (oLng + dLng) / 2 - 0.04;
   const pts = interpolatePoints([
-    [origin.lat, origin.lng],
+    [oLat, oLng],
     [midLat, midLng],
-    [dest.lat, dest.lng],
+    [dLat, dLng],
   ]);
   return {
     key: directKey,
