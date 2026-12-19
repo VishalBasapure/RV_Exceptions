@@ -188,6 +188,22 @@ export default function ProcurementPage() {
   }, [loadAll]);
 
   useEffect(() => {
+    if (typeof window === "undefined") return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const onSync = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        void loadAll();
+      }, 250);
+    };
+    window.addEventListener("nocap:procurement-sync", onSync);
+    return () => {
+      if (timer) clearTimeout(timer);
+      window.removeEventListener("nocap:procurement-sync", onSync);
+    };
+  }, [loadAll]);
+
+  useEffect(() => {
     const qWh = searchParams.get("warehouse_id");
     const qSku = searchParams.get("sku_id");
     const qQty = Number(searchParams.get("qty"));

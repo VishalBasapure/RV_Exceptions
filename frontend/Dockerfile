@@ -7,4 +7,4 @@ COPY . .
 RUN npm run build
 
 EXPOSE 3000
-CMD ["npm", "run", "start"]
+CMD ["sh", "-c", "npx next start -p ${PORT:-3000}"]

@@ -139,6 +139,15 @@ export function useRealtimeStream(): StreamHealth {
         "skus",
         "warehouse_inventory",
         "organization_settings",
+        "suppliers",
+        "supplier_warehouses",
+        "supplier_products",
+        "purchase_orders",
+        "purchase_order_items",
+        "goods_receipts",
+        "goods_receipt_items",
+        "inventory_transactions",
+        "shipment_evidence",
       ] as const;
 
       channel = sb
@@ -165,6 +174,22 @@ export function useRealtimeStream(): StreamHealth {
               p.new as Record<string, unknown> | null,
               p.old as Record<string, unknown> | null
             );
+            if (
+              typeof window !== "undefined" &&
+              [
+                "suppliers",
+                "supplier_warehouses",
+                "supplier_products",
+                "purchase_orders",
+                "purchase_order_items",
+                "goods_receipts",
+                "goods_receipt_items",
+              ].includes(tableName)
+            ) {
+              window.dispatchEvent(
+                new CustomEvent("nocap:procurement-sync", { detail: { table: tableName } })
+              );
+            }
           }
         );
       }

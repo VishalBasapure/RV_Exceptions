@@ -70,6 +70,22 @@ export function SuppliersSettingsPanel({ orgId, warehouses }: Props) {
     void loadData();
   }, [loadData]);
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const onSync = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        void loadData();
+      }, 250);
+    };
+    window.addEventListener("nocap:procurement-sync", onSync);
+    return () => {
+      if (timer) clearTimeout(timer);
+      window.removeEventListener("nocap:procurement-sync", onSync);
+    };
+  }, [loadData]);
+
   const resetForm = () => {
     setEditingId(null);
     setName("");

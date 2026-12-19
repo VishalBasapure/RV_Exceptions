@@ -1002,9 +1002,9 @@ BEGIN
 
   IF v_wh.legacy_location_id IS NOT NULL THEN
     INSERT INTO public.inventory_levels (
-      organization_id, warehouse_id, sku_id, location_id, product_sku, on_hand_cases
+      organization_id, warehouse_id, sku_id, location_id, source_location_id, product_sku, on_hand_cases
     ) VALUES (
-      p_org_id, p_warehouse_id, p_sku_id, v_wh.legacy_location_id, v_sku.sku_code, v_new_qty
+      p_org_id, p_warehouse_id, p_sku_id, v_wh.legacy_location_id, v_wh.legacy_location_id, v_sku.sku_code, v_new_qty
     )
     ON CONFLICT (location_id, product_sku) DO UPDATE SET
       on_hand_cases = EXCLUDED.on_hand_cases,
